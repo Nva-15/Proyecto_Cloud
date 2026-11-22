@@ -7,6 +7,7 @@ Los Andes (ventas, inventario, clientes, usuarios, reportes y asistente de IA), 
 equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resiliente y escalable**.
 
 * 📄 **Informe técnico:** [docs/informe-tecnico.md](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
+* 🧪 **Guía para probarlo (clonar, Docker, failover, Cloudflare):** [docs/guia-instalacion.md](docs/guia-instalacion.md)
 * 🎤 **Guía de la demostración:** [docs/guia-sustentacion.md](docs/guia-sustentacion.md)
 * ☁️ **Despliegue en la nube (Oracle Cloud Always Free):** [docs/despliegue-oracle.md](docs/despliegue-oracle.md) (la red quedó creada; la VM no por falta de capacidad, ver informe §2.6)
 
