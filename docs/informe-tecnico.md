@@ -384,6 +384,23 @@ configura el firewall, genera contraseñas aleatorias y levanta el stack). Guía
 (bloqueo de `/actuator`, *throttling*) → Spring Security. Una sola VM sigue siendo un punto único de falla a nivel
 de máquina; por eso la arquitectura de producción objetivo (GKE regional + Cloud SQL HA) reparte el sistema entre zonas.
 
+## 2.7 Publicación del entorno simulado con un túnel
+
+Como alternativa sin costo y sin tarjeta, el entorno de Docker Compose se publica en Internet con un
+**Cloudflare Quick Tunnel** (servicio opcional `tunel`, `scripts/publicar-tunel.sh`):
+
+```
+Usuario ──HTTPS──► red de Cloudflare ──túnel saliente──► contenedor "tunel" (10.10.1.250)
+                                                          └─► Nginx (balanceador) ─► réplicas de la app
+```
+
+* No se abre ningún puerto de entrada: el contenedor `tunel` inicia una conexión **saliente** hacia Cloudflare.
+* El usuario recibe **HTTPS** aunque la aplicación interna use HTTP (terminación TLS en el borde).
+* Nginx acepta la IP real del cliente (`CF-Connecting-IP`) y el esquema HTTPS **solo** desde la IP fija del
+  túnel; desde cualquier otra IP esas cabeceras se ignoran (verificado: no se pueden falsificar para evadir
+  el *rate limiting*).
+* La URL es temporal; para producción se usaría un dominio propio y el balanceador del proveedor cloud.
+
 ---
 
 # Fase 3 · Arquitectura cloud, resiliencia y alta disponibilidad

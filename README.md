@@ -69,8 +69,20 @@ docker compose up -d --build
 | `scripts/respaldo-ahora.sh` | Respaldo inmediato (además del automático cada hora) |
 | `scripts/restaurar-respaldo.sh` | DRP: restaura el último respaldo en la primaria |
 | `scripts/promover-replica.sh` | DRP: convierte la réplica en primaria y reconfigura la app |
+| `scripts/publicar-tunel.sh` | Publica el sistema en Internet con HTTPS (Cloudflare Quick Tunnel, gratis y sin tarjeta) |
 
 Escalado manual: `docker compose up -d --scale app=4`
+
+## Publicar el entorno simulado en Internet (sin nube, sin tarjeta)
+
+```bash
+docker compose up -d
+./scripts/publicar-tunel.sh          # muestra https://xxxx.trycloudflare.com
+./scripts/publicar-tunel.sh detener
+```
+
+El tráfico entra por la red de Cloudflare (HTTPS) → contenedor `tunel` → balanceador Nginx → réplicas.
+No se abre ningún puerto en el router. La URL es temporal (cambia al reiniciar el túnel).
 
 ## Despliegue en la nube (Oracle Cloud, gratis)
 
