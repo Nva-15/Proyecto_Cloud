@@ -72,6 +72,19 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 128M }
 
+  # Opcional: URL publica HTTPS sin abrir puertos ni pagar nube (Cloudflare Quick Tunnel).
+  #   ./scripts/publicar-tunel.sh   -> https://<aleatorio>.trycloudflare.com
+  tunel:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: ["tunel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://balanceador:80
+    networks:
+      red-publica:
+        ipv4_address: 10.10.1.250     # IP fija: Nginx solo confia en esta para la IP real del cliente
+    depends_on: [balanceador]
+    logging: *logging
+
   # ---------------------------------------------------------------- capa de aplicacion
   app:
     build: .
