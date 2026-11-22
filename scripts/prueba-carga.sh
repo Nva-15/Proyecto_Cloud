@@ -5,6 +5,7 @@
 # Mientras corre, observar Grafana (CPU, peticiones por replica) y, en otra terminal,
 # ./scripts/autoescalar.sh para ver como se agregan y quitan replicas.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1   # Git Bash / MSYS2 en Windows: no convertir las rutas del -v de docker
 cd "$(dirname "$0")/.."
 docker run --rm -i --name k6-carga \
   --network panaderia-cloud_red-publica --ip 10.10.1.200 \
