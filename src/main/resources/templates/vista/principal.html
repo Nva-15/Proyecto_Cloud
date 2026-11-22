@@ -80,13 +80,11 @@
             </div>
             <div class="col">
                 <div class="tarjeta kpi h-100">
-                    <div class="icono" th:classappend="${panel.esp32EnLinea} ? 'i-exito' : 'i-cafe'"><i class="fas fa-microchip"></i></div>
+                    <div class="icono i-exito"><i class="fas fa-server"></i></div>
                     <div>
-                        <div class="etiqueta">ESP32 de la tienda</div>
-                        <div class="valor" th:text="${panel.esp32EnLinea} ? 'En línea' : 'Sin conexión'">En línea</div>
-                        <span class="tendencia" style="color:var(--texto-suave)" th:if="${panel.vitrinaTemp != null}"
-                            th:text="${'Vitrina ' + #numbers.formatDecimal(panel.vitrinaTemp, 1, 1) + ' °C · ' + #numbers.formatDecimal(panel.vitrinaHum, 1, 0) + ' %'}"></span>
-                        <span class="tendencia" style="color:var(--texto-suave)" th:if="${panel.vitrinaTemp == null}">Aún no hay lecturas</span>
+                        <div class="etiqueta">Instancia que atiende</div>
+                        <div class="valor" style="font-size:1.1rem" th:text="${panel.instancia}">app-1</div>
+                        <span class="tendencia" style="color:var(--texto-suave)">Réplica detrás del balanceador de carga</span>
                     </div>
                 </div>
             </div>
@@ -146,25 +144,6 @@
                 </div>
             </div>
 
-            <!-- alertas de la tienda -->
-            <div class="col-12 col-md-6 col-xl-4">
-                <div class="tarjeta h-100">
-                    <div class="tarjeta-cabecera"><h2>Alertas de la tienda</h2>
-                        <span class="estado" th:classappend="${#lists.isEmpty(panel.alertas)} ? 'e-exito' : 'e-peligro'"
-                            th:text="${#lists.isEmpty(panel.alertas)} ? 'Sin pendientes' : ${#lists.size(panel.alertas) + ' pendientes'}"></span></div>
-                    <table class="tabla">
-                        <tbody>
-                            <tr th:each="a : ${panel.alertas}">
-                                <td style="width:1%"><span class="estado" th:classappend="${a.prioridad == 'ALTA'} ? 'e-peligro' : 'e-aviso'" th:text="${a.prioridad}"></span></td>
-                                <td><span th:text="${a.mensaje}"></span><br><span class="leyenda" th:text="${a.fecha}"></span></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div class="vacio" th:if="${#lists.isEmpty(panel.alertas)}"><i class="fas fa-shield-heart"></i>La vitrina, la bandeja y la puerta están en orden</div>
-                    <div class="px-3 pb-3" th:unless="${#lists.isEmpty(panel.alertas)}"><a class="enlace-marca small" th:href="@{/principal/iot}">Ir a Monitoreo IoT</a></div>
-                </div>
-            </div>
-
             <!-- accesos rapidos -->
             <div class="col-12 col-md-6 col-xl-4">
                 <div class="tarjeta h-100">
@@ -174,8 +153,6 @@
                         <a class="btn btn-suave text-start" th:href="@{/principal/asistente}"><i class="fas fa-bread-slice me-2"></i>Plan de producción de mañana</a>
                         <a class="btn btn-suave text-start" th:href="@{/principal/asistente}"><i class="fas fa-bullhorn me-2"></i>Promoción del día para redes</a>
                         <a class="btn btn-suave text-start" sec:authorize="hasRole('ADMIN')" th:href="@{/api/reportes/productos/excel}"><i class="fas fa-file-excel me-2"></i>Exportar inventario a Excel</a>
-                        <a class="btn btn-suave text-start" sec:authorize="!hasRole('ADMIN')" th:href="@{/principal/recorrido-vr}"><i class="fas fa-vr-cardboard me-2"></i>Recorrido de capacitación (VR)</a>
-                        <a class="btn btn-suave text-start" th:href="@{/catalogo}" target="_blank"><i class="fas fa-cube me-2"></i>Catálogo 3D para clientes</a>
                     </div>
                 </div>
             </div>

@@ -1,6 +1,7 @@
 package com.proyecto.panaderialosandes.services;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -8,29 +9,35 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.proyecto.panaderialosandes.repositorios.VentaRepository;
 
 // datos del panel de inicio. El vendedor ve la parte operativa (reponer, alertas, accesos);
 // el administrador ademas ve los montos de venta, la comparacion y el grafico de 7 dias.
+// Tambien muestra que replica atendio la peticion (demostracion del balanceador de carga).
 @Service
 public class InicioService {
 
     private static final Locale ES = Locale.forLanguageTag("es-PE");
 
-    private final HerramientasAsistente herramientas;
-    private final IotService iotService;
-    private final VentaRepository ventaRepository;
+    private static final ZoneId LIMA = ZoneId.of("America/Lima");
 
-    public InicioService(HerramientasAsistente herramientas, IotService iotService, VentaRepository ventaRepository) {
+    private final HerramientasAsistente herramientas;
+    private final VentaRepository ventaRepository;
+    // nombre del contenedor/pod que atiende la peticion: permite ver el balanceo de carga entre replicas
+    private final String instancia;
+
+    public InicioService(HerramientasAsistente herramientas, VentaRepository ventaRepository,
+            @Value("${HOSTNAME:local}") String instancia) {
         this.herramientas = herramientas;
-        this.iotService = iotService;
         this.ventaRepository = ventaRepository;
+        this.instancia = instancia;
     }
 
     public Map<String, Object> panel(boolean esAdmin) {
-        LocalDate hoy = IotService.ahora().toLocalDate();
+        LocalDate hoy = LocalDate.now(LIMA);
         Map<String, Object> panel = new LinkedHashMap<>();
         panel.put("fecha", capitalizar(hoy.getDayOfWeek().getDisplayName(TextStyle.FULL, ES)) + " "
                 + hoy.getDayOfMonth() + " de " + hoy.getMonth().getDisplayName(TextStyle.FULL, ES));
@@ -58,18 +65,7 @@ public class InicioService {
         panel.put("cantidadAgotados", agotados.size());
         panel.put("cantidadStockBajo", stockBajo.size());
 
-        Map<String, Object> resumenIot = iotService.resumen();
-        panel.put("alertas", ((List<?>) resumenIot.get("alertas_pendientes")).stream().limit(4).toList());
-        Map<String, Object> estadoIot = iotService.estado(1);
-        panel.put("esp32EnLinea", estadoIot.get("enLinea"));
-        panel.put("esp32UltimaLectura", estadoIot.get("ultimaLectura"));
-        Map<String, Object> vitrina = new LinkedHashMap<>();
-        for (Object o : (List<?>) estadoIot.get("variables")) {
-            Map<?, ?> v = (Map<?, ?>) o;
-            vitrina.put(String.valueOf(v.get("clave")), v.get("valor"));
-        }
-        panel.put("vitrinaTemp", vitrina.get("vitrina_temp_c"));
-        panel.put("vitrinaHum", vitrina.get("vitrina_hum_pct"));
+        panel.put("instancia", instancia);
         return panel;
     }
 

@@ -13,7 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    // clave con la que se firma la cookie de "Recordarme" (en Render se puede definir RECORDARME_CLAVE)
+    // clave con la que se firma la cookie de "Recordarme" (RECORDARME_CLAVE, igual en todas las replicas)
     @Value("${app.seguridad.recordarme-clave:panaderia-los-andes-recordarme}")
     private String claveRecordarme;
 
@@ -23,13 +23,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/principal","/login", "/css/**", "/js/**", "/imagenes/**").permitAll()
-                // catalogo de Realidad Aumentada para clientes (sin sesion): pagina, datos publicos, QR y modelos 3D
-                .requestMatchers("/catalogo", "/catalogo/**", "/api/catalogo", "/modelos/**").permitAll()
-                // entrada HTTP alternativa del ESP32 (sin sesion); el controlador valida la cabecera X-API-KEY
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/iot/telemetria", "/api/iot/alertas").permitAll()
-                // automatizaciones programadas (GitHub Actions); el controlador valida la cabecera X-API-KEY
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/automatizaciones/*/ejecutar").permitAll()
-                .requestMatchers("/principal/automatizaciones", "/principal/automatizaciones/**").hasRole("ADMIN")
+                // health checks del balanceador/Kubernetes y metricas para Prometheus. El balanceador publico
+                // NO enruta /actuator: solo se alcanza desde la red privada de monitoreo
+                .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                 // el manual del administrador describe opciones que el vendedor no tiene
                 .requestMatchers("/info/manual-administrador.pdf").hasRole("ADMIN")
                 .requestMatchers( "/principal/venta", "/principal/productos","/productos/buscar").hasAnyRole("ADMIN", "VENDEDOR")
