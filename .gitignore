@@ -34,3 +34,4 @@ build/
 
 ### Variables de entorno (credenciales) ###
 .env
+respaldos/

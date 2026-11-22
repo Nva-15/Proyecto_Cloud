@@ -1,0 +1,73 @@
+# Reglas de alerta (se ven en Prometheus > Alerts y en Grafana)
+groups:
+  - name: disponibilidad
+    rules:
+      - alert: ReplicaCaida
+        expr: up{job="app"} == 0
+        for: 30s
+        labels: { severidad: critica }
+        annotations:
+          resumen: "La replica {{ $labels.instance }} no responde"
+      - alert: MenosDeDosReplicas
+        expr: count(up{job="app"} == 1) < 2
+        for: 1m
+        labels: { severidad: alta }
+        annotations:
+          resumen: "Hay menos de 2 replicas sanas: el sistema ya no tolera otra falla"
+      - alert: BaseDeDatosCaida
+        expr: mysql_up{instance="db-primaria:3306"} == 0
+        for: 30s
+        labels: { severidad: critica }
+        annotations:
+          resumen: "La base de datos primaria no responde: aplicar el DRP (promover la replica)"
+      - alert: ReplicacionDetenida
+        expr: mysql_slave_status_replica_io_running{instance="db-replica:3306"} == 0 or mysql_slave_status_replica_sql_running{instance="db-replica:3306"} == 0
+        for: 1m
+        labels: { severidad: alta }
+        annotations:
+          resumen: "La replica de MySQL dejo de replicar"
+      - alert: RetrasoDeReplicacion
+        expr: mysql_slave_status_seconds_behind_source > 30
+        for: 1m
+        labels: { severidad: media }
+        annotations:
+          resumen: "La replica esta {{ $value }} s atrasada"
+
+  - name: rendimiento
+    rules:
+      - alert: CpuAltaEnLaAplicacion
+        expr: avg(process_cpu_usage{job="app"}) > 0.7
+        for: 1m
+        labels: { severidad: media }
+        annotations:
+          resumen: "CPU promedio de las replicas > 70 %: conviene escalar horizontalmente"
+      - alert: MemoriaHeapAlta
+        expr: sum by (instance) (jvm_memory_used_bytes{job="app",area="heap"}) / sum by (instance) (jvm_memory_max_bytes{job="app",area="heap"}) > 0.85
+        for: 2m
+        labels: { severidad: media }
+        annotations:
+          resumen: "Heap de {{ $labels.instance }} sobre 85 %"
+      - alert: ErroresHttp5xx
+        expr: sum(rate(http_server_requests_seconds_count{job="app",status=~"5.."}[1m])) / sum(rate(http_server_requests_seconds_count{job="app"}[1m])) > 0.05
+        for: 1m
+        labels: { severidad: alta }
+        annotations:
+          resumen: "Mas del 5 % de las peticiones terminan en error 5xx"
+      - alert: LatenciaAlta
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="app"}[1m]))) > 1
+        for: 2m
+        labels: { severidad: media }
+        annotations:
+          resumen: "El percentil 95 de latencia supera 1 s"
+      - alert: CircuitoIAAbierto
+        expr: resilience4j_circuitbreaker_state{state="open"} == 1
+        for: 10s
+        labels: { severidad: baja }
+        annotations:
+          resumen: "Circuit Breaker del proveedor de IA {{ $labels.name }} ABIERTO"
+      - alert: PoolDeConexionesSaturado
+        expr: hikaricp_connections_pending{job="app"} > 0
+        for: 1m
+        labels: { severidad: media }
+        annotations:
+          resumen: "Hay peticiones esperando conexion a MySQL en {{ $labels.instance }}"

@@ -1,6 +1,16 @@
+# solo se necesitan pom.xml y src/ para construir la imagen
 target/
 .git/
 .github/
+.devcontainer/
+.mvn/
+mvnw*
 .env
+.env.*
 *.md
 docs/
+infra/
+k8s/
+scripts/
+monitoreo/
+respaldos/

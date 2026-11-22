@@ -1,0 +1,5 @@
+# Sobrescritura usada por scripts/promover-replica.sh: la app pasa a usar la replica promovida.
+services:
+  app:
+    environment:
+      DB_URL: jdbc:mysql://${DB_HOST:-db-replica}:3306/${MYSQL_DATABASE:-panaderia_los_andes}?serverTimezone=America/Lima&allowPublicKeyRetrieval=true&useSSL=false

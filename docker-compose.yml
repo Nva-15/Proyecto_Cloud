@@ -1,33 +1,295 @@
-# Levanta el sistema completo en local: docker compose up --build
-# Luego abrir http://localhost:8081
-services:
-  db:
-    image: mysql:8.4
-    environment:
-      MYSQL_DATABASE: panaderia_los_andes
-      MYSQL_ROOT_PASSWORD: root
-    ports:
-      - "3306:3306"
-    volumes:
-      - datos_mysql:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 5s
-      retries: 20
+# =====================================================================================
+#  Panaderia Los Andes - Arquitectura cloud simulada con Docker Compose
+#
+#    docker compose up -d --build          levanta todo (2 replicas de la app)
+#    docker compose up -d --scale app=4    escalado horizontal a 4 replicas
+#
+#  Aplicacion:  http://localhost          (balanceador Nginx -> replicas)
+#  Grafana:     http://localhost:3000     (admin / ver GRAFANA_PASSWORD en .env)
+#  Prometheus:  http://localhost:9090
+#
+#  Topologia de red (equivalente a las subredes de la VPC en GCP, ver docs/):
+#    red-publica   10.10.1.0/24  DMZ: solo el balanceador publica puertos a Internet
+#    red-app       10.10.2.0/24  privada (internal): balanceador <-> replicas de la app
+#    red-datos     10.10.3.0/24  privada (internal): app <-> MySQL, respaldos
+#    red-monitoreo 10.10.4.0/24  privada (internal): Prometheus, Loki y exportadores
+#    red-gestion   10.10.5.0/24  acceso de administracion (Grafana/Prometheus solo en 127.0.0.1)
+#    red-salida    10.10.6.0/24  salida a Internet de la app (como Cloud NAT) para la API de IA
+#  "internal: true" = sin ruta a Internet y sin puertos publicados (firewall por defecto: denegar).
+# =====================================================================================
+name: panaderia-cloud
 
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }   # rotacion de logs: el disco no se llena
+
+x-mysql-comun: &mysql-comun
+  image: mysql:8.4
+  restart: unless-stopped
+  logging: *logging
+  environment: &mysql-env
+    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_cambiar}
+    REPLICA_PASSWORD: ${REPLICA_PASSWORD:-replica_cambiar}
+    EXPORTER_PASSWORD: ${EXPORTER_PASSWORD:-exporter_cambiar}
+    RESPALDO_PASSWORD: ${RESPALDO_PASSWORD:-respaldo_cambiar}
+    MYSQL_INITDB_SKIP_TZINFO: "1"
+    TZ: America/Lima
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 30s
+  deploy:
+    resources:
+      limits: { cpus: "1.0", memory: 1G }
+
+services:
+  # ---------------------------------------------------------------- borde / DMZ
+  balanceador:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_PUBLICO:-80}:80"        # UNICO puerto expuesto a los usuarios
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/proxy_comun.conf:/etc/nginx/proxy_comun.conf:ro
+    networks:
+      red-publica:
+        ipv4_address: 10.10.1.10
+      red-app:
+      red-monitoreo:
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/salud"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  # ---------------------------------------------------------------- capa de aplicacion
   app:
     build: .
-    ports:
-      - "8081:8081"
+    image: ${IMAGEN_APP:-panaderia-los-andes:1.0}
+    restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://db:3306/panaderia_los_andes?serverTimezone=America/Lima&allowPublicKeyRetrieval=true&useSSL=false
-      DB_USERNAME: root
-      DB_PASSWORD: root
-      ADMIN_USERNAME: admin
+      DB_URL: jdbc:mysql://db-primaria:3306/${MYSQL_DATABASE:-panaderia_los_andes}?serverTimezone=America/Lima&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${MYSQL_USER:-panaderia}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-panaderia_cambiar}
+      DB_POOL_SIZE: 10
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      RECORDARME_CLAVE: ${RECORDARME_CLAVE:-clave-compartida-entre-replicas}
+      THYMELEAF_CACHE: "true"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # limite de memoria del contenedor -> la JVM usa 75 % como heap
+      JAVA_OPTS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+    networks: [red-app, red-datos, red-monitoreo, red-salida]
     depends_on:
-      db:
+      db-primaria:
+        condition: service_healthy
+    healthcheck:
+      # readiness: la replica solo recibe trafico cuando la app Y la base de datos estan listas
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 120s
+    stop_grace_period: 30s               # apagado ordenado (server.shutdown=graceful)
+    logging: *logging
+    deploy:
+      replicas: ${APP_REPLICAS:-2}       # escalado horizontal: N instancias identicas y sin estado
+      resources:
+        limits: { cpus: "1.0", memory: 768M }
+        reservations: { cpus: "0.25", memory: 384M }
+
+  # ---------------------------------------------------------------- capa de datos
+  db-primaria:
+    <<: *mysql-comun
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-expire-logs-seconds=604800      # binlogs 7 dias (recuperacion a un punto en el tiempo)
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --max-connections=200
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-panaderia_los_andes}
+      MYSQL_USER: ${MYSQL_USER:-panaderia}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-panaderia_cambiar}
+    volumes:
+      - datos-primaria:/var/lib/mysql
+      - ./infra/mysql/primaria:/docker-entrypoint-initdb.d:ro
+    networks: [red-datos]
+
+  db-replica:
+    <<: *mysql-comun
+    command:
+      - --server-id=2
+      - --log-bin=mysql-bin
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --relay-log=relay-bin
+      - --read-only=ON
+    environment:
+      <<: *mysql-env
+      PRIMARIA_HOST: db-primaria
+    volumes:
+      - datos-replica:/var/lib/mysql
+      - ./infra/mysql/replica:/docker-entrypoint-initdb.d:ro
+    networks: [red-datos]
+    depends_on:
+      db-primaria:
         condition: service_healthy
 
+  respaldo:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ["bash", "/respaldo.sh"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-panaderia_los_andes}
+      RESPALDO_PASSWORD: ${RESPALDO_PASSWORD:-respaldo_cambiar}
+      INTERVALO_RESPALDO: ${INTERVALO_RESPALDO:-3600}
+      RETENCION_DIAS: ${RETENCION_DIAS:-7}
+      TZ: America/Lima
+    volumes:
+      - ./infra/mysql/respaldo/respaldo.sh:/respaldo.sh:ro
+      - ./respaldos:/respaldos
+    networks: [red-datos]
+    depends_on:
+      db-replica:
+        condition: service_healthy
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  # ---------------------------------------------------------------- monitoreo
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d        # series temporales: 15 dias
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoreo/prometheus:/etc/prometheus:ro
+      - datos-prometheus:/prometheus
+    ports:
+      - "${BIND_GESTION:-127.0.0.1}:9090:9090"
+    networks: [red-monitoreo, red-gestion]
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-Grafana123!}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/panaderia.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoreo/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoreo/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - datos-grafana:/var/lib/grafana
+    ports:
+      - "${BIND_GESTION:-127.0.0.1}:3000:3000"
+    networks: [red-monitoreo, red-gestion]
+    depends_on: [prometheus, loki]
+    logging: *logging
+
+  loki:
+    image: grafana/loki:3.5.3
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - datos-loki:/loki
+    networks: [red-monitoreo]
+    logging: *logging
+
+  alloy:
+    image: grafana/alloy:v1.10.2
+    restart: unless-stopped
+    command: run /etc/alloy/config.alloy --storage.path=/var/lib/alloy/data
+    volumes:
+      - ./monitoreo/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [red-monitoreo]
+    depends_on: [loki]
+    logging: *logging
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    devices:
+      - /dev/kmsg
+    networks: [red-monitoreo]
+    logging: *logging
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.17.2
+    restart: unless-stopped
+    command:
+      - --mysqld.username=exporter
+      - --mysqld.address=db-primaria:3306
+      - --collect.info_schema.tables
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${EXPORTER_PASSWORD:-exporter_cambiar}
+    networks: [red-datos, red-monitoreo]
+    depends_on:
+      db-primaria:
+        condition: service_healthy
+    logging: *logging
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.4.2
+    restart: unless-stopped
+    command: --nginx.scrape-uri=http://balanceador:8080/stub_status
+    networks: [red-monitoreo]
+    depends_on: [balanceador]
+    logging: *logging
+
+networks:
+  red-publica:
+    ipam: { config: [{ subnet: 10.10.1.0/24 }] }
+  red-app:
+    internal: true
+    ipam: { config: [{ subnet: 10.10.2.0/24 }] }
+  red-datos:
+    internal: true
+    ipam: { config: [{ subnet: 10.10.3.0/24 }] }
+  red-monitoreo:
+    internal: true
+    ipam: { config: [{ subnet: 10.10.4.0/24 }] }
+  red-gestion:
+    ipam: { config: [{ subnet: 10.10.5.0/24 }] }
+  red-salida:
+    ipam: { config: [{ subnet: 10.10.6.0/24 }] }
+
 volumes:
-  datos_mysql:
+  datos-primaria:
+  datos-replica:
+  datos-prometheus:
+  datos-grafana:
+  datos-loki:
