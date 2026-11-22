@@ -5,13 +5,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 // verifica los permisos por rol definidos en SecurityConfig
@@ -26,7 +25,7 @@ class SeguridadTest {
     void usuarioSinSesionEsEnviadoAlLogin() throws Exception {
         mockMvc.perform(get("/principal/venta"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(redirectedUrl("/login"));
     }
 
     @Test
@@ -68,5 +67,11 @@ class SeguridadTest {
         mockMvc.perform(post("/login").param("username", "admin").param("password", "Admin123!"))
                 .andExpect(redirectedUrl("/principal/inicio"))
                 .andExpect(cookie().doesNotExist("remember-me"));
+    }
+
+    @Test
+    void loginIncorrectoRegresaALaPaginaLogin() throws Exception {
+        mockMvc.perform(post("/login").param("username", "invalido").param("password", "incorrecta"))
+                .andExpect(redirectedUrl("/login?error"));
     }
 }
