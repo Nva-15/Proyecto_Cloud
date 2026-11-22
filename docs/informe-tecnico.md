@@ -100,11 +100,14 @@ acceso desde tablets/PC del local y del dueño desde su celular.
 
 | Alternativa | Ventajas | Desventajas | Decisión |
 |---|---|---|---|
-| IaaS puro (VMs con Docker Compose) | Barato, control total | El equipo administra SO, parches, HA y respaldos | Usado como **entorno simulado** y opción económica |
+| IaaS (VM con Docker Compose) | Gratis en Oracle Cloud Always Free, control total, siempre encendida | El equipo administra SO, parches, HA y respaldos; una sola VM | **Despliegue real actual** (Oracle Cloud) y entorno simulado local |
 | PaaS puro (App Engine / Cloud Run / Render) | Cero administración | Menos control de red; sesión y estado deben externalizarse igual; limitado para demostrar redes y orquestación | Descartado como entorno principal |
 | **Contenedores orquestados (GKE) + Cloud SQL** | Autoescalado, autorecuperación, despliegues sin caída; la BD (lo más crítico) la administra Google con HA y respaldos | Mayor complejidad | **Elegido** |
 
-La aplicación se ejecuta en **GKE regional** (contenedores, el equipo controla la orquestación) y los datos en
+**Despliegue en dos etapas.** (1) *Actual, sin costo:* el stack completo de Docker Compose en una VM ARM
+*Always Free* de **Oracle Cloud** (4 OCPU, 24 GB RAM), con VCN, subred pública/privada y Security Lists
+(ver sección 2.6). (2) *Producción objetivo:* la arquitectura en Google Cloud definida en Terraform.
+En la etapa objetivo, la aplicación se ejecuta en **GKE regional** (contenedores, el equipo controla la orquestación) y los datos en
 **Cloud SQL** (PaaS, Google se encarga de la alta disponibilidad, parches y respaldos). Por eso el modelo es **híbrido**.
 
 **Almacenamiento elegido**
@@ -361,6 +364,25 @@ entre zonas y nodos; `PodDisruptionBudget` para mantenimientos; `RollingUpdate` 
 Resultado de k6: **18 705 peticiones, 0 % de errores, latencia p95 = 1,02 s** (en una PC de 4 núcleos que
 ejecutaba todo el stack a la vez). Prometheus descubre solo las réplicas nuevas (DNS) y Nginx empieza a
 enviarles tráfico en ≤ 5 s sin reiniciarse.
+
+## 2.6 Despliegue en la nube: Oracle Cloud Always Free
+
+El sistema se despliega en una VM **VM.Standard.A1.Flex** (ARM Ampere, 4 OCPU, 24 GB, Ubuntu 24.04) del nivel
+gratuito de Oracle Cloud, con el script [`infra/oracle/instalar.sh`](../infra/oracle/instalar.sh) (instala Docker,
+configura el firewall, genera contraseñas aleatorias y levanta el stack). Guía: [`docs/despliegue-oracle.md`](despliegue-oracle.md).
+
+| Recurso OCI | Configuración |
+|---|---|
+| VCN `panaderia-vcn` | 10.0.0.0/16 con Internet Gateway, NAT Gateway y Service Gateway |
+| Subred pública | 10.0.0.0/24 — VM con IP pública |
+| Subred privada | 10.0.1.0/24 — salida por NAT, reservada para separar la capa de datos al crecer |
+| Security List | Entrada solo TCP 80 (usuarios) y TCP 22 (administración) |
+| Firewall de la VM | `iptables`: solo 22 y 80 |
+| Acceso a Grafana/Prometheus | Túnel SSH (no se publican a Internet) |
+
+**Seguridad en capas:** Security List de la VCN → `iptables` de la VM → redes Docker `internal` → Nginx
+(bloqueo de `/actuator`, *throttling*) → Spring Security. Una sola VM sigue siendo un punto único de falla a nivel
+de máquina; por eso la arquitectura de producción objetivo (GKE regional + Cloud SQL HA) reparte el sistema entre zonas.
 
 ---
 
