@@ -42,6 +42,8 @@ class VistasPorRolTest {
                 .andExpect(content().string(containsString("Ventas de los últimos 7 días")))
                 .andExpect(content().string(containsString("/principal/listar_usuarios")))
                 .andExpect(content().string(containsString("Instancia que atiende")))
+                .andExpect(content().string(containsString("id=\"asistenteFlotante\"")))
+                .andExpect(content().string(containsString("/js/asistente-flotante.js")))
                 .andExpect(content().string(containsString("/principal/reporte_venta")))
                 .andExpect(content().string(containsString("/info/manual-administrador.pdf")))
                 .andExpect(content().string(not(containsString("/info/manual-vendedor.pdf"))));
