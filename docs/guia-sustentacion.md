@@ -1,6 +1,8 @@
 # Guía de la demostración práctica (Semana 18)
 
-Duración sugerida: 12–15 minutos de demo. Preparar **antes** de la clase:
+Duración sugerida: 12–15 minutos de demo. **En la nube (Oracle):** usar `http://IP_PUBLICA` y ejecutar los
+scripts por SSH en `/opt/panaderia`; Grafana y Prometheus por túnel SSH (ver `docs/despliegue-oracle.md`).
+**En local (plan B):** preparar **antes** de la clase:
 
 ```bash
 cp .env.example .env              # una sola vez

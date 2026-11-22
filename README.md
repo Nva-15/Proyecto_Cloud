@@ -8,6 +8,7 @@ equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resi
 
 * 📄 **Informe técnico:** [docs/informe-tecnico.md](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
 * 🎤 **Guía de la demostración:** [docs/guia-sustentacion.md](docs/guia-sustentacion.md)
+* ☁️ **Despliegue en la nube (Oracle Cloud Always Free):** [docs/despliegue-oracle.md](docs/despliegue-oracle.md)
 
 ## Arquitectura
 
@@ -70,6 +71,15 @@ docker compose up -d --build
 | `scripts/promover-replica.sh` | DRP: convierte la réplica en primaria y reconfigura la app |
 
 Escalado manual: `docker compose up -d --scale app=4`
+
+## Despliegue en la nube (Oracle Cloud, gratis)
+
+En una VM ARM *Always Free* (4 OCPU, 24 GB) con Ubuntu 24.04, después de crear la VCN y abrir el puerto 80
+([guía paso a paso](docs/despliegue-oracle.md)):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nva-15/proyecto_cloud/main/infra/oracle/instalar.sh | sudo bash
+```
 
 ## Kubernetes y Google Cloud
 
