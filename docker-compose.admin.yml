@@ -1,0 +1,16 @@
+# Acceso de ADMINISTRACION a MySQL desde la PC (MySQL Workbench, DBeaver...).
+# Uso:  docker compose -f docker-compose.yml -f docker-compose.admin.yml up -d
+# Publica las bases de datos SOLO en 127.0.0.1 (no accesibles desde otras maquinas)
+# y en puertos distintos de 3306 para no chocar con el MySQL de XAMPP.
+#   primaria -> 127.0.0.1:3307   (lectura y escritura)
+#   replica  -> 127.0.0.1:3308   (solo lectura)
+# Equivale a entrar por un bastion / tunel SSH en la nube. Para cerrar el acceso: docker compose up -d
+services:
+  db-primaria:
+    networks: [red-datos, red-gestion]
+    ports:
+      - "127.0.0.1:3307:3306"
+  db-replica:
+    networks: [red-datos, red-gestion]
+    ports:
+      - "127.0.0.1:3308:3306"
