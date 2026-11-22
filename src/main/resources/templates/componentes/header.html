@@ -8,14 +8,14 @@
 
     <div class="grupo">Operación</div>
     <a class="enlace" th:href="@{/principal/inicio}" data-rutas="/principal/inicio /principal/acceso_denegado" data-grupo="Operación"><i class="fas fa-house"></i>Inicio</a>
-    <a class="enlace" th:href="@{/principal/venta}" data-rutas="/principal/venta" data-grupo="Operación"><i class="fas fa-cash-register"></i>Nueva venta</a>
+    <a class="enlace" th:href="@{/principal/venta}" data-rutas="/principal/venta" data-grupo="Operación" data-contraer><i class="fas fa-cash-register"></i>Nueva venta</a>
     <a class="enlace" th:href="@{/principal/productos}" data-rutas="/principal/productos /productos/buscar /productos/nuevo /productos/guardar" data-grupo="Operación"><i class="fas fa-bread-slice"></i>Productos</a>
     <a class="enlace" th:href="@{/principal/agregarcliente}" data-rutas="/principal/agregarcliente /principal/guardarcliente" data-grupo="Operación"><i class="fas fa-user-plus"></i>Registrar cliente</a>
 
     <th:block sec:authorize="hasRole('ADMIN')">
       <div class="grupo">Reportes</div>
-      <a class="enlace" th:href="@{/principal/reporte_venta}" data-rutas="/principal/reporte_venta" data-grupo="Reportes"><i class="fas fa-chart-line"></i>Reporte de ventas</a>
-      <a class="enlace" th:href="@{/productos/filtros(filtro='todos')}" data-rutas="/productos/filtros /principal/reporte_inventario /productos/cambiar_estado" data-grupo="Reportes"><i class="fas fa-boxes-stacked"></i>Inventario</a>
+      <a class="enlace" th:href="@{/principal/reporte_venta}" data-rutas="/principal/reporte_venta" data-grupo="Reportes" data-contraer><i class="fas fa-chart-line"></i>Reporte de ventas</a>
+      <a class="enlace" th:href="@{/productos/filtros(filtro='todos')}" data-rutas="/productos/filtros /principal/reporte_inventario /productos/cambiar_estado" data-grupo="Reportes" data-contraer><i class="fas fa-boxes-stacked"></i>Inventario</a>
     </th:block>
 
     <div class="grupo">Inteligencia</div>
@@ -37,7 +37,7 @@
 
   <header class="barra-superior">
     <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn btn-suave btn-icono boton-menu" id="botonMenu" aria-label="Abrir menú"><i class="fas fa-bars"></i></button>
+      <button type="button" class="btn btn-suave btn-icono boton-menu" id="botonMenu" aria-label="Contraer o expandir el menú" title="Contraer o expandir el menú"><i class="fas fa-bars"></i></button>
       <div class="miga" id="miga">Panadería Los Andes</div>
     </div>
     <div class="usuario">
@@ -71,8 +71,25 @@
       // las iniciales del usuario en el avatar
       var avatar = document.querySelector('.usuario .avatar');
       avatar.textContent = (avatar.textContent || 'U').trim().substring(0, 2);
-      // menu lateral en celulares
-      document.getElementById('botonMenu').addEventListener('click', function () { document.body.classList.toggle('menu-abierto'); });
+      // tooltips: con el menu contraido solo se ven los iconos
+      document.querySelectorAll('#menuLateral a.enlace').forEach(function (a) { a.title = a.textContent.trim(); });
+      // menu contraible: en computadora se contrae a una barra de iconos (la preferencia se recuerda);
+      // en las pantallas de trabajo con tablas anchas (venta, reportes, inventario) se contrae solo.
+      // En celulares el boton abre y cierra el menu como panel lateral.
+      var movil = window.matchMedia('(max-width: 991.98px)');
+      // las opciones del menu marcadas con data-contraer son pantallas anchas (venta, reportes, inventario)
+      var paginaAncha = !!(mejor && mejor.hasAttribute('data-contraer'));
+      var preferencia = null;
+      try { preferencia = localStorage.getItem('menu-contraido'); } catch (e) { }
+      document.body.classList.add('sin-transicion');
+      if (paginaAncha || preferencia === '1') document.body.classList.add('menu-contraido');
+      setTimeout(function () { document.body.classList.remove('sin-transicion'); }, 50);
+      document.getElementById('botonMenu').addEventListener('click', function () {
+        if (movil.matches) { document.body.classList.toggle('menu-abierto'); return; }
+        var contraido = document.body.classList.toggle('menu-contraido');
+        // en las paginas anchas el cambio es solo para esta visita; en las demas se recuerda
+        if (!paginaAncha) { try { localStorage.setItem('menu-contraido', contraido ? '1' : '0'); } catch (e) { } }
+      });
       document.getElementById('veloMenu').addEventListener('click', function () { document.body.classList.remove('menu-abierto'); });
       // al cerrar sesion se borra el usuario guardado en el navegador
       document.querySelector('.botonCerrar').addEventListener('click', function () { try { localStorage.removeItem('usuario'); } catch (e) { } });

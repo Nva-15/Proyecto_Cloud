@@ -36,13 +36,12 @@
                     <span th:text="${panel.hora}">12:00</span> (hora de Perú) · así va la panadería hoy</p>
             </div>
             <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-contorno" th:href="@{/principal/asistente}"><i class="fas fa-robot me-2"></i>Preguntar al asistente</a>
                 <a class="btn btn-marca" th:href="@{/principal/venta}"><i class="fas fa-cash-register me-2"></i>Nueva venta</a>
             </div>
         </div>
 
         <!-- indicadores -->
-        <div class="row row-cols-1 row-cols-sm-2 g-3 mb-3" th:classappend="${#authorization.expression('hasRole(''ADMIN'')')} ? 'row-cols-xl-4' : 'row-cols-xl-3'">
+        <div class="row row-cols-1 row-cols-sm-2 g-3 mb-3" th:classappend="${#authorization.expression('hasRole(''ADMIN'')')} ? 'row-cols-xl-4' : 'row-cols-xl-2'">
             <div class="col" sec:authorize="hasRole('ADMIN')">
                 <div class="tarjeta kpi h-100">
                     <div class="icono i-trigo"><i class="fas fa-sack-dollar"></i></div>
@@ -79,7 +78,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col">
+            <div class="col" sec:authorize="hasRole('ADMIN')">
                 <div class="tarjeta kpi h-100">
                     <div class="icono i-exito"><i class="fas fa-server"></i></div>
                     <div>
@@ -153,9 +152,8 @@
                 <div class="tarjeta h-100">
                     <div class="tarjeta-cabecera"><h2>Accesos rápidos</h2></div>
                     <div class="tarjeta-cuerpo d-grid gap-2">
-                        <a class="btn btn-suave text-start" th:href="@{/principal/venta}"><i class="fas fa-cash-register me-2"></i>Registrar una venta</a>
-                        <a class="btn btn-suave text-start" th:href="@{/principal/asistente}"><i class="fas fa-bread-slice me-2"></i>Plan de producción de mañana</a>
-                        <a class="btn btn-suave text-start" th:href="@{/principal/asistente}"><i class="fas fa-bullhorn me-2"></i>Promoción del día para redes</a>
+                        <button type="button" class="btn btn-suave text-start" data-pandito-modo="PLAN_PRODUCCION"><i class="fas fa-bread-slice me-2"></i>Plan de producción de mañana</button>
+                        <button type="button" class="btn btn-suave text-start" data-pandito-modo="PROMOCION"><i class="fas fa-bullhorn me-2"></i>Promoción del día para redes</button>
                         <a class="btn btn-suave text-start" sec:authorize="hasRole('ADMIN')" th:href="@{/api/reportes/productos/excel}"><i class="fas fa-file-excel me-2"></i>Exportar inventario a Excel</a>
                     </div>
                 </div>

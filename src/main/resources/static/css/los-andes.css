@@ -62,6 +62,26 @@ body:has(> .app-marco) { padding-left: var(--ancho-lateral); padding-top: var(--
 .contenido { padding: 26px 28px 40px; max-width: 1500px; }
 .velo-menu { display: none; }
 
+/* ---------- menu contraible (computadora): barra de iconos de 76px ---------- */
+:root { --ancho-contraido: 76px; }
+body:has(> .app-marco) { transition: padding-left .25s ease; }
+.lateral { transition: transform .25s ease, width .25s ease, padding .25s ease; }
+.barra-superior { transition: left .25s ease; }
+.sin-transicion, .sin-transicion .lateral, .sin-transicion .barra-superior { transition: none !important; }
+@media (min-width: 992px) {
+    .barra-superior .boton-menu { display: inline-grid; }
+    body.menu-contraido:has(> .app-marco) { padding-left: var(--ancho-contraido); }
+    .menu-contraido .barra-superior { left: var(--ancho-contraido); }
+    .menu-contraido .lateral { width: var(--ancho-contraido); padding: 18px 10px; overflow-x: hidden; }
+    .menu-contraido .lateral .marca { justify-content: center; padding: 4px 0 14px; }
+    .menu-contraido .lateral .marca img { width: 46px; }
+    .menu-contraido .lateral .marca div { display: none; }
+    .menu-contraido .lateral .grupo { font-size: 0; margin: 10px 8px; border-top: 1px solid rgba(255,255,255,.14); }
+    .menu-contraido .lateral .marca + .grupo { border-top: 0; margin: 4px 8px; }
+    .menu-contraido .lateral a.enlace { font-size: 0; justify-content: center; gap: 0; padding: 11px 0; }
+    .menu-contraido .lateral a.enlace i { font-size: 1.05rem; width: auto; }
+}
+
 /* celulares y tablets: el menu lateral se abre con el boton de la barra superior */
 @media (max-width: 991.98px) {
     body:has(> .app-marco) { padding-left: 0; }
@@ -105,6 +125,7 @@ body:has(> .app-marco) { padding-left: var(--ancho-lateral); padding-top: var(--
 .btn-contorno { background: #fff; color: var(--cafe-oscuro); border: 1px solid var(--cafe-claro); }
 .btn-contorno:hover { background: var(--beige); }
 .btn-suave { background: var(--beige); color: var(--cafe-oscuro); border: 1px solid transparent; }
+.btn-suave:hover, .btn-suave:focus, .btn-suave:active, .btn-suave.active { background: #E9DCCB !important; color: var(--cafe-oscuro) !important; border-color: transparent !important; }
 .btn-peligro { background: #fff; color: var(--peligro); border: 1px solid #E5B4AA; }
 .btn-icono { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; }
 

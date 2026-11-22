@@ -5,15 +5,27 @@
         <header class="cabecera-asistente-flotante">
             <div>
                 <strong><i class="fas fa-robot me-2"></i>Pandito</strong>
-                <small>Asistente virtual</small>
+                <small>Asistente virtual · ventas e inventario</small>
             </div>
-            <button type="button" class="cerrar-asistente-flotante" aria-label="Cerrar asistente">
-                <i class="fas fa-xmark"></i>
-            </button>
+            <div class="acciones-cabecera-asistente">
+                <button type="button" class="limpiar-asistente-flotante" title="Nueva conversación" aria-label="Nueva conversación">
+                    <i class="fas fa-rotate-left"></i>
+                </button>
+                <a th:href="@{/principal/asistente}" title="Abrir en pantalla completa" aria-label="Abrir en pantalla completa">
+                    <i class="fas fa-up-right-from-square"></i>
+                </a>
+                <button type="button" class="cerrar-asistente-flotante" aria-label="Cerrar asistente">
+                    <i class="fas fa-xmark"></i>
+                </button>
+            </div>
         </header>
-        <div class="conversacion-asistente-flotante" aria-live="polite">
-            <p class="mensaje-asistente-flotante respuesta">¡Hola! ¿En qué puedo ayudarte?</p>
+        <div class="sugerencias-asistente-flotante">
+            <button type="button" data-pandito-pregunta="¿Cuánto vendimos hoy y qué producto se vendió más?">¿Cuánto vendimos hoy?</button>
+            <button type="button" data-pandito-pregunta="¿Qué productos tienen stock bajo o están agotados?">Stock bajo</button>
+            <button type="button" data-pandito-modo="PLAN_PRODUCCION">Plan de producción</button>
+            <button type="button" data-pandito-modo="PROMOCION">Promoción del día</button>
         </div>
+        <div class="conversacion-asistente-flotante" aria-live="polite"></div>
         <form class="form-asistente-flotante">
             <input class="entrada-asistente-flotante" type="text" maxlength="500" autocomplete="off"
                 placeholder="Escribe tu pregunta..." aria-label="Pregunta para el asistente" required>
@@ -22,7 +34,8 @@
             </button>
         </form>
     </section>
-    <button class="boton-asistente-flotante" type="button" aria-label="Abrir asistente virtual"
+    <span class="etiqueta-asistente-flotante" aria-hidden="true">¿Dudas? Pregúntale a <b>Pandito</b></span>
+    <button class="boton-asistente-flotante" type="button" aria-label="Abrir Pandito, el asistente virtual"
         aria-expanded="false" aria-controls="panelAsistenteFlotante">
         <i class="fas fa-robot"></i>
     </button>
