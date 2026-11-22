@@ -1,0 +1,25 @@
+# Unico punto de entrada publico (balanceador de carga capa 7)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: panaderia
+  namespace: panaderia
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: "50"              # throttling por IP
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
+    nginx.ingress.kubernetes.io/proxy-next-upstream-tries: "3"
+    # /actuator no se publica a Internet (solo Prometheus dentro del cluster)
+    nginx.ingress.kubernetes.io/server-snippet: |
+      location /actuator { return 404; }
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port: { name: http }

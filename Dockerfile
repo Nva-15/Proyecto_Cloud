@@ -26,7 +26,7 @@ LABEL org.opencontainers.image.title="panaderia-los-andes" \
       org.opencontainers.image.source="https://github.com/nva-15/proyecto_cloud"
 
 # usuario sin privilegios (no root) por seguridad
-RUN addgroup -S panaderia && adduser -S -G panaderia -h /app panaderia
+RUN addgroup -S -g 10001 panaderia && adduser -S -u 10001 -G panaderia -h /app panaderia
 WORKDIR /app
 
 # las capas se copian de la que menos cambia a la que mas cambia
@@ -35,7 +35,7 @@ COPY --from=build --chown=panaderia:panaderia /build/extraido/spring-boot-loader
 COPY --from=build --chown=panaderia:panaderia /build/extraido/snapshot-dependencies/ ./
 COPY --from=build --chown=panaderia:panaderia /build/extraido/application/ ./
 
-USER panaderia
+USER 10001:10001
 ENV PORT=8081 \
     TZ=America/Lima \
     # la JVM respeta el limite de memoria del contenedor (cgroups): heap = 75 % del limite

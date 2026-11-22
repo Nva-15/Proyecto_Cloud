@@ -390,8 +390,8 @@
   },
   {
    "type": "row",
-   "title": "Cómputo y memoria por contenedor (cAdvisor)",
-   "id": 8,
+   "title": "Cómputo y memoria por réplica (JVM)",
+   "id": 900,
    "collapsed": false,
    "gridPos": {
     "h": 1,
@@ -400,55 +400,6 @@
     "y": 5
    },
    "panels": []
-  },
-  {
-   "type": "timeseries",
-   "title": "CPU por contenedor",
-   "id": 9,
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "description": "1 = un núcleo completo",
-   "gridPos": {
-    "h": 8,
-    "w": 12,
-    "x": 0,
-    "y": 14
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
-     "legendFormat": "{{name}}",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     }
-    }
-   ],
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   },
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percentunit",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 15,
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": []
-   }
   },
   {
    "type": "timeseries",
@@ -462,7 +413,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 14
+    "y": 6
    },
    "targets": [
     {
@@ -506,55 +457,6 @@
   },
   {
    "type": "timeseries",
-   "title": "Memoria por contenedor",
-   "id": 10,
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "description": "",
-   "gridPos": {
-    "h": 8,
-    "w": 12,
-    "x": 12,
-    "y": 14
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum by (name) (container_memory_working_set_bytes{container_label_com_docker_compose_service!=\"\"})",
-     "legendFormat": "{{name}}",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     }
-    }
-   ],
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   },
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 15,
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": []
-   }
-  },
-  {
-   "type": "timeseries",
    "title": "Memoria de cada réplica (JVM total)",
    "id": 28,
    "datasource": {
@@ -565,7 +467,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 14
+    "y": 6
    },
    "targets": [
     {
@@ -616,7 +518,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 22
+    "y": 14
    },
    "panels": []
   },
@@ -633,7 +535,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 23
+    "y": 15
    },
    "targets": [
     {
@@ -682,7 +584,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 23
+    "y": 15
    },
    "targets": [
     {
@@ -731,7 +633,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 31
+    "y": 23
    },
    "targets": [
     {
@@ -789,7 +691,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 31
+    "y": 23
    },
    "targets": [
     {
@@ -847,7 +749,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 31
+    "y": 23
    },
    "targets": [
     {
@@ -901,67 +803,9 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 39
+    "y": 31
    },
    "panels": []
-  },
-  {
-   "type": "timeseries",
-   "title": "Tráfico de red por contenedor",
-   "id": 18,
-   "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
-   },
-   "description": "",
-   "gridPos": {
-    "h": 8,
-    "w": 8,
-    "x": 0,
-    "y": 40
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum by (name) (rate(container_network_receive_bytes_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
-     "legendFormat": "rx {{name}}",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     }
-    },
-    {
-     "refId": "B",
-     "expr": "-sum by (name) (rate(container_network_transmit_bytes_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
-     "legendFormat": "tx {{name}}",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
-     }
-    }
-   ],
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi"
-    }
-   },
-   "fieldConfig": {
-    "defaults": {
-     "unit": "Bps",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 15,
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": []
-   }
   },
   {
    "type": "timeseries",
@@ -976,7 +820,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 40
+    "y": 32
    },
    "targets": [
     {
@@ -1034,7 +878,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 40
+    "y": 32
    },
    "targets": [
     {
@@ -1092,7 +936,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 48
+    "y": 40
    },
    "targets": [
     {
@@ -1141,7 +985,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 48
+    "y": 40
    },
    "targets": [
     {
@@ -1186,7 +1030,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 56
+    "y": 48
    },
    "panels": []
   },
@@ -1202,7 +1046,7 @@
     "h": 10,
     "w": 12,
     "x": 0,
-    "y": 57
+    "y": 49
    },
    "targets": [
     {
@@ -1232,7 +1076,7 @@
     "h": 10,
     "w": 12,
     "x": 12,
-    "y": 57
+    "y": 49
    },
    "targets": [
     {
@@ -1262,7 +1106,7 @@
     "h": 8,
     "w": 24,
     "x": 0,
-    "y": 67
+    "y": 59
    },
    "targets": [
     {
@@ -1279,6 +1123,176 @@
     "wrapLogMessage": true,
     "sortOrder": "Descending"
    }
+  },
+  {
+   "type": "row",
+   "title": "Contenedores: CPU, memoria y red (cAdvisor · requiere Docker en Linux/WSL2)",
+   "id": 901,
+   "collapsed": true,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 67
+   },
+   "panels": [
+    {
+     "type": "timeseries",
+     "title": "CPU por contenedor",
+     "id": 9,
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "description": "1 = un núcleo completo",
+     "gridPos": {
+      "h": 8,
+      "w": 8,
+      "x": 0,
+      "y": 68
+     },
+     "targets": [
+      {
+       "refId": "A",
+       "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
+       "legendFormat": "{{name}}",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ],
+     "options": {
+      "legend": {
+       "displayMode": "list",
+       "placement": "bottom"
+      },
+      "tooltip": {
+       "mode": "multi"
+      }
+     },
+     "fieldConfig": {
+      "defaults": {
+       "unit": "percentunit",
+       "custom": {
+        "lineWidth": 2,
+        "fillOpacity": 15,
+        "stacking": {
+         "mode": "none"
+        }
+       }
+      },
+      "overrides": []
+     }
+    },
+    {
+     "type": "timeseries",
+     "title": "Memoria por contenedor",
+     "id": 10,
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "description": "",
+     "gridPos": {
+      "h": 8,
+      "w": 8,
+      "x": 8,
+      "y": 68
+     },
+     "targets": [
+      {
+       "refId": "A",
+       "expr": "sum by (name) (container_memory_working_set_bytes{container_label_com_docker_compose_service!=\"\"})",
+       "legendFormat": "{{name}}",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ],
+     "options": {
+      "legend": {
+       "displayMode": "list",
+       "placement": "bottom"
+      },
+      "tooltip": {
+       "mode": "multi"
+      }
+     },
+     "fieldConfig": {
+      "defaults": {
+       "unit": "bytes",
+       "custom": {
+        "lineWidth": 2,
+        "fillOpacity": 15,
+        "stacking": {
+         "mode": "none"
+        }
+       }
+      },
+      "overrides": []
+     }
+    },
+    {
+     "type": "timeseries",
+     "title": "Tráfico de red por contenedor",
+     "id": 18,
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "description": "",
+     "gridPos": {
+      "h": 8,
+      "w": 8,
+      "x": 16,
+      "y": 68
+     },
+     "targets": [
+      {
+       "refId": "A",
+       "expr": "sum by (name) (rate(container_network_receive_bytes_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
+       "legendFormat": "rx {{name}}",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "refId": "B",
+       "expr": "-sum by (name) (rate(container_network_transmit_bytes_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
+       "legendFormat": "tx {{name}}",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ],
+     "options": {
+      "legend": {
+       "displayMode": "list",
+       "placement": "bottom"
+      },
+      "tooltip": {
+       "mode": "multi"
+      }
+     },
+     "fieldConfig": {
+      "defaults": {
+       "unit": "Bps",
+       "custom": {
+        "lineWidth": 2,
+        "fillOpacity": 15,
+        "stacking": {
+         "mode": "none"
+        }
+       }
+      },
+      "overrides": []
+     }
+    }
+   ]
   }
  ],
  "annotations": {

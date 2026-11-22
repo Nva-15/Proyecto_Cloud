@@ -1,0 +1,17 @@
+# Prometheus (kube-prometheus-stack) recolecta las metricas de todas las replicas de la app
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: panaderia-app
+  namespace: monitoring
+  labels: { release: monitoreo }
+spec:
+  namespaceSelector: { matchNames: [panaderia] }
+  selector: { matchLabels: { app: panaderia-app } }
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+      relabelings:
+        - targetLabel: job
+          replacement: app

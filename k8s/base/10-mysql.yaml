@@ -1,0 +1,71 @@
+# Base de datos para el entorno simulado. En GCP se reemplaza por Cloud SQL (HA regional),
+# ver k8s/overlays/gke y infra/terraform.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: panaderia
+  labels: { app: mysql }
+spec:
+  clusterIP: None              # headless: identidad de red estable para el StatefulSet
+  selector: { app: mysql }
+  ports:
+    - name: mysql
+      port: 3306
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: panaderia
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels: { app: mysql }
+  template:
+    metadata:
+      labels: { app: mysql, capa: datos }
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          args: ["--server-id=1", "--log-bin=mysql-bin", "--gtid-mode=ON", "--enforce-gtid-consistency=ON"]
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_DATABASE
+              value: panaderia_los_andes
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: panaderia-secretos, key: MYSQL_ROOT_PASSWORD } }
+            - name: MYSQL_USER
+              valueFrom: { secretKeyRef: { name: panaderia-secretos, key: DB_USERNAME } }
+            - name: MYSQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: panaderia-secretos, key: DB_PASSWORD } }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/mysql
+  # almacenamiento persistente: el disco sobrevive a reinicios y reprogramaciones del pod
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi

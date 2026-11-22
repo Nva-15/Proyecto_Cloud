@@ -26,7 +26,8 @@ docker kill "$VICTIMA" > /dev/null && echo ">>> $(date +%T) replica apagada de g
 wait
 
 echo; echo "Resultado por codigo HTTP:"; awk '{print $NF}' "$RESULTADOS" | sort | uniq -c
-echo; echo "Peticiones atendidas por cada replica:"; awk '{print $2}' "$RESULTADOS" | sort | uniq -c
+echo; echo "Peticiones atendidas por cada replica (con ',' = fallo en la primera y el balanceador reintento en otra):"
+sed -e 's/^X-Servido-Por: //' -e 's/ ESTADO.*//' "$RESULTADOS" | sort | uniq -c
 echo; echo ">>> Autorecuperacion: se vuelve a iniciar la replica"
 docker start "$VICTIMA" > /dev/null
 sleep 5; docker compose ps app --format '  {{.Name}}  {{.Status}}'

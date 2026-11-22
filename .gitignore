@@ -34,4 +34,11 @@ build/
 
 ### Variables de entorno (credenciales) ###
 .env
+
+### Infraestructura ###
 respaldos/
+infra/terraform/.terraform/
+infra/terraform/.terraform.lock.hcl
+infra/terraform/*.tfstate*
+infra/terraform/terraform.tfvars
+k8s/**/secretos.env

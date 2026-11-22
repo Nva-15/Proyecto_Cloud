@@ -1,0 +1,21 @@
+# Health check del balanceador de Google y Cloud Armor (WAF) sobre el backend
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: panaderia-backend
+  namespace: panaderia
+spec:
+  healthCheck:
+    type: HTTP
+    requestPath: /actuator/health/readiness
+    port: 8081
+    checkIntervalSec: 10
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+  connectionDraining:
+    drainingTimeoutSec: 30
+  securityPolicy:
+    name: panaderia-cloud-armor
+  logging:
+    enable: true
+    sampleRate: 1.0
