@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notificaciones · Panadería Los Andes</title>
+    <th:block th:replace="~{componentes/head :: recursos}"></th:block>
+    <style>
+        .filtros-estado { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+        .filtro-estado { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+            border: 1px solid var(--borde); background: #fff; color: var(--cafe-oscuro); font-weight: 700; font-size: .82rem; text-decoration: none; }
+        .filtro-estado b { background: var(--beige); border-radius: 999px; padding: 0 8px; font-size: .75rem; }
+        .filtro-estado:hover { border-color: var(--trigo); box-shadow: 0 0 10px rgba(245,185,66,.35); }
+        .filtro-estado.activo { background: var(--trigo); border-color: var(--trigo); }
+        .filtro-estado.activo b { background: #fff; }
+        .fila-seleccionada td { background: #FFF6E3 !important; }
+        .linea-tiempo { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--borde); }
+        .linea-tiempo li { position: relative; padding: 0 0 14px 12px; }
+        .linea-tiempo li::before { content: ""; position: absolute; left: -25px; top: 4px; width: 12px; height: 12px;
+            border-radius: 50%; background: var(--cafe-claro); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--borde); }
+        .linea-tiempo li.ok::before { background: var(--exito); }
+        .linea-tiempo li.mal::before { background: var(--peligro); }
+        .linea-tiempo li.aviso::before { background: var(--aviso); }
+        .dato { font-size: .85rem; margin-bottom: 4px; }
+        .dato span { color: var(--texto-suave); }
+    </style>
+</head>
+
+<body>
+    <div th:replace="~{componentes/header :: miCabecera}"></div>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <div>
+                <h1><i class="fas fa-envelope-circle-check me-2"></i>Notificaciones</h1>
+                <p>Comprobantes enviados por correo: estado de cada envío, reintentos y entregas</p>
+            </div>
+            <span class="estado" th:classappend="${proveedor != null} ? 'e-exito' : 'e-aviso'"
+                th:text="${proveedor != null} ? 'Proveedor: ' + ${proveedor} : 'Sin proveedor de correo'">Proveedor</span>
+        </div>
+
+        <div class="alerta-marca error mb-3" th:if="${proveedor == null}">
+            <i class="fas fa-triangle-exclamation me-2"></i>No hay proveedor de correo configurado: los comprobantes quedan
+            <b>pendientes</b> y se enviarán solos cuando se configure <code>BREVO_API_KEY</code> o el servidor SMTP.
+        </div>
+        <div class="alerta-marca exito mb-3" th:if="${mensaje}" th:text="${mensaje}"></div>
+        <div class="alerta-marca error mb-3" th:if="${error}" th:text="${error}"></div>
+
+        <!-- resumen por estado (filtros) -->
+        <div class="filtros-estado">
+            <a class="filtro-estado" th:classappend="${filtro == null} ? 'activo'" th:href="@{/principal/notificaciones}">Todos</a>
+            <th:block th:each="e : ${estados}">
+                <a class="filtro-estado" th:if="${resumen[e.name()] > 0 or filtro == e}" th:classappend="${filtro == e} ? 'activo'"
+                    th:href="@{/principal/notificaciones(estado=${e.name()})}">
+                    <span th:text="${e.etiqueta}">Estado</span><b th:text="${resumen[e.name()]}">0</b>
+                </a>
+            </th:block>
+        </div>
+
+        <div class="row g-3">
+            <div th:class="${seleccionada != null} ? 'col-12 col-xl-7' : 'col-12'">
+                <div class="tarjeta">
+                    <div class="table-responsive">
+                        <table class="tabla">
+                            <thead>
+                                <tr>
+                                    <th>Venta</th>
+                                    <th>Destinatario</th>
+                                    <th>Estado</th>
+                                    <th class="text-center">Intentos</th>
+                                    <th>Actualizado</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="n : ${pagina.content}" th:classappend="${seleccionada != null and seleccionada.id == n.id} ? 'fila-seleccionada'">
+                                    <td><strong th:text="${n.venta != null} ? '#' + ${n.venta.id} : '-'">#1</strong></td>
+                                    <td><span th:text="${n.nombreDestinatario}">Cliente</span><br>
+                                        <span class="leyenda" th:text="${n.destinatario}">correo</span></td>
+                                    <td>
+                                        <span class="estado" th:text="${n.estado.etiqueta}"
+                                            th:classappend="${n.estado.name() == 'ENTREGADO' or n.estado.name() == 'ABIERTO'} ? 'e-exito' : (${n.estado.problema} ? 'e-peligro' : (${n.estado.name() == 'ENVIADO'} ? 'e-info' : 'e-aviso'))">Estado</span>
+                                        <div class="leyenda text-truncate" style="max-width:240px" th:if="${n.ultimoError}" th:text="${n.ultimoError}" th:title="${n.ultimoError}"></div>
+                                    </td>
+                                    <td class="text-center" th:text="${n.intentos}">0</td>
+                                    <td class="leyenda" th:text="${n.actualizadaEn != null} ? ${#temporals.format(n.actualizadaEn, 'dd/MM HH:mm:ss')} : ''"></td>
+                                    <td class="text-end">
+                                        <a class="btn btn-suave btn-sm" th:href="@{/principal/notificaciones(ver=${n.id}, estado=${filtro != null ? filtro.name() : null}, pagina=${pagina.number})}">
+                                            <i class="fas fa-timeline me-1"></i>Ver</a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="vacio" th:if="${pagina.empty}"><i class="fas fa-envelope-open"></i>Todavía no hay comprobantes enviados</div>
+                    <div class="d-flex justify-content-between align-items-center px-3 py-2" th:if="${pagina.totalPages > 1}">
+                        <span class="leyenda" th:text="'Página ' + ${pagina.number + 1} + ' de ' + ${pagina.totalPages}"></span>
+                        <div class="d-flex gap-2">
+                            <a class="btn btn-suave btn-sm" th:if="${pagina.hasPrevious()}" th:href="@{/principal/notificaciones(pagina=${pagina.number - 1}, estado=${filtro != null ? filtro.name() : null})}">Anterior</a>
+                            <a class="btn btn-suave btn-sm" th:if="${pagina.hasNext()}" th:href="@{/principal/notificaciones(pagina=${pagina.number + 1}, estado=${filtro != null ? filtro.name() : null})}">Siguiente</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- detalle y linea de tiempo del correo seleccionado -->
+            <div class="col-12 col-xl-5" th:if="${seleccionada != null}">
+                <div class="tarjeta">
+                    <div class="tarjeta-cabecera">
+                        <h2 th:text="'Comprobante de la venta #' + ${seleccionada.venta != null ? seleccionada.venta.id : '-'}">Detalle</h2>
+                        <a class="enlace-marca small" th:href="@{/principal/notificaciones(estado=${filtro != null ? filtro.name() : null})}">Cerrar</a>
+                    </div>
+                    <div class="tarjeta-cuerpo">
+                        <div class="dato"><span>Para:</span> <b th:text="${seleccionada.destinatario}"></b></div>
+                        <div class="dato"><span>Asunto:</span> <span th:text="${seleccionada.asunto}" style="color:inherit"></span></div>
+                        <div class="dato"><span>Proveedor:</span> <b th:text="${seleccionada.proveedor ?: '—'}"></b></div>
+                        <div class="dato" th:if="${seleccionada.mensajeId}"><span>ID del mensaje:</span> <code th:text="${seleccionada.mensajeId}"></code></div>
+                        <div class="dato" th:if="${seleccionada.entregadaEn}"><span>Entregado:</span> <b th:text="${#temporals.format(seleccionada.entregadaEn, 'dd/MM/yyyy HH:mm:ss')}"></b></div>
+                        <div class="dato mb-3" th:if="${seleccionada.abiertaEn}"><span>Abierto:</span> <b th:text="${#temporals.format(seleccionada.abiertaEn, 'dd/MM/yyyy HH:mm:ss')}"></b></div>
+
+                        <h3 class="h6 fw-bold mt-3 mb-2">Línea de tiempo</h3>
+                        <ul class="linea-tiempo">
+                            <li th:each="ev : ${seleccionada.eventos}"
+                                th:class="${ev.estado.name() == 'ENTREGADO' or ev.estado.name() == 'ABIERTO' or ev.estado.name() == 'ENVIADO'} ? 'ok' : (${ev.estado.problema} ? 'mal' : 'aviso')">
+                                <b th:text="${ev.estado.etiqueta}">Estado</b>
+                                <span class="leyenda ms-1" th:text="${#temporals.format(ev.fecha, 'dd/MM HH:mm:ss')}"></span>
+                                <div class="leyenda" th:text="${ev.detalle}"></div>
+                            </li>
+                        </ul>
+
+                        <form class="mt-3" method="post" th:action="@{/principal/notificaciones/{id}/reenviar(id=${seleccionada.id})}">
+                            <label class="form-label fw-bold small">Corregir correo y reenviar</label>
+                            <div class="input-group">
+                                <input type="email" name="correo" class="form-control" th:value="${seleccionada.destinatario}" maxlength="254">
+                                <button type="submit" class="btn btn-marca"><i class="fas fa-paper-plane me-1"></i>Reenviar</button>
+                            </div>
+                            <div class="leyenda mt-1">El reenvío vuelve a poner el comprobante en la bandeja de salida; el historial se conserva.</div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+
+</html>

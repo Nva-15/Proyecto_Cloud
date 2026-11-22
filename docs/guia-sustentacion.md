@@ -26,6 +26,7 @@ y **http://localhost:9090/alerts** (Prometheus). Tener 2 terminales listas.
 | 8 | **Elasticidad** | Terminal 1: `./scripts/autoescalar.sh` · Terminal 2: `./scripts/prueba-carga.sh` → ver en Grafana cómo pasa de 2 a 4-5 réplicas y luego vuelve a 2 | C3 |
 | 9 | DRP: respaldo y restauración | `./scripts/respaldo-ahora.sh` y `./scripts/restaurar-respaldo.sh` | C4 |
 | 10 | DRP: caída de la BD primaria | `docker compose stop db-primaria` → alerta `BaseDeDatosCaida` → `./scripts/promover-replica.sh` → la app vuelve en ~30 s | C4 |
+| 10b | **Procesamiento asíncrono** | Registrar una venta → responde al instante → el comprobante aparece en **Mailpit** (http://localhost:8025) o en el Gmail real con Brevo. `docker compose stop mailpit` → vender → en **Notificaciones** queda en *Error temporal* → `docker compose start mailpit` → se entrega solo | C4 |
 | 11 | IaC para GCP | Recorrer `infra/terraform` (VPC, subredes, firewall, GKE, Cloud SQL HA) y `k8s/` (HPA, PDB, NetworkPolicy) | C1, C3, C4 |
 
 Al terminar la demo, volver al estado inicial: `docker compose down -v && docker compose up -d`.
@@ -36,5 +37,7 @@ Al terminar la demo, volver al estado inicial: `docker compose down -v && docker
 * **¿Qué pasa si se cae el balanceador?** En el entorno simulado es un punto único (se reinicia solo). En GCP el balanceador HTTP(S) es un servicio global administrado sin instancia única.
 * **¿Por qué la sesión en MySQL y no *sticky sessions*?** Con *sticky sessions*, si cae la réplica el usuario pierde la sesión. Externalizarla hace a las réplicas intercambiables.
 * **¿Cuál es el RPO/RTO?** Ver la tabla del DRP en el informe (sección 3.3).
+* **¿Qué pasa si el correo del cliente no existe?** Con Brevo el envío se acepta, pero luego llega el evento *hardBounce* y el comprobante pasa a **Rebotado** con el motivo; en Notificaciones se corrige el correo y se reenvía.
+* **¿Por qué no se duplican los correos con varias réplicas?** Cada correo se reserva con un `UPDATE` condicional: solo una réplica cambia la fila a ENVIANDO; además hay una clave de idempotencia única por venta.
 * **¿Diferencia entre liveness y readiness?** Liveness: ¿hay que reiniciar el contenedor? Readiness: ¿puede recibir tráfico ahora (incluye la BD)?
 * **¿Escalado vertical vs horizontal?** Vertical: más CPU/RAM a una instancia (límites, *tier* de Cloud SQL, VPA). Horizontal: más instancias (réplicas, HPA, Cluster Autoscaler).

@@ -27,6 +27,7 @@ import com.proyecto.panaderialosandes.models.Usuarios;
 import com.proyecto.panaderialosandes.repositorios.CategoriaRepository;
 import com.proyecto.panaderialosandes.repositorios.ClienteRepository;
 import com.proyecto.panaderialosandes.repositorios.DetalleVentaRepository;
+import com.proyecto.panaderialosandes.repositorios.NotificacionRepository;
 import com.proyecto.panaderialosandes.repositorios.ProductoRepository;
 import com.proyecto.panaderialosandes.repositorios.UsuarioRepository;
 import com.proyecto.panaderialosandes.repositorios.VentaRepository;
@@ -56,10 +57,14 @@ class VentasControllerTest {
     private VentaRepository ventaRepository;
 
     @Autowired
+    private NotificacionRepository notificacionRepository;
+
+    @Autowired
     private DetalleVentaRepository detalleVentaRepository;
 
     @BeforeEach
     void limpiarVentasDePrueba() {
+        notificacionRepository.deleteAll();
         detalleVentaRepository.deleteAll();
         ventaRepository.deleteAll();
         clienteRepository.deleteAll();

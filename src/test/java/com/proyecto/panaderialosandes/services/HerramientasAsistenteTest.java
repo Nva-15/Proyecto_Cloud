@@ -21,6 +21,7 @@ import com.proyecto.panaderialosandes.models.Ventas;
 import com.proyecto.panaderialosandes.repositorios.CategoriaRepository;
 import com.proyecto.panaderialosandes.repositorios.ClienteRepository;
 import com.proyecto.panaderialosandes.repositorios.DetalleVentaRepository;
+import com.proyecto.panaderialosandes.repositorios.NotificacionRepository;
 import com.proyecto.panaderialosandes.repositorios.ProductoRepository;
 import com.proyecto.panaderialosandes.repositorios.UsuarioRepository;
 import com.proyecto.panaderialosandes.repositorios.VentaRepository;
@@ -48,12 +49,16 @@ class HerramientasAsistenteTest {
     private VentaRepository ventaRepository;
 
     @Autowired
+    private NotificacionRepository notificacionRepository;
+
+    @Autowired
     private DetalleVentaRepository detalleVentaRepository;
 
     private Productos pan;
 
     @BeforeEach
     void datos() {
+        notificacionRepository.deleteAll();
         detalleVentaRepository.deleteAll();
         ventaRepository.deleteAll();
         productoRepository.deleteAll();

@@ -29,6 +29,7 @@ public class SecurityConfig {
                 // el manual del administrador describe opciones que el vendedor no tiene
                 .requestMatchers("/info/manual-administrador.pdf").hasRole("ADMIN")
                 .requestMatchers( "/principal/venta", "/principal/productos","/productos/buscar").hasAnyRole("ADMIN", "VENDEDOR")
+                .requestMatchers("/principal/notificaciones", "/principal/notificaciones/**").hasRole("ADMIN")
                 .requestMatchers("/login/nuevo","/principal/listar_usuarios", "/principal/reporte**","/api/reporte-ventas/**","/productos/**").hasRole("ADMIN")
                 // administracion de usuarios y reportes: solo ADMIN
                 .requestMatchers("/login/guardar", "/login/actualizar/**", "/login/eliminar-usuario/**", "/login/dataUsuarios",

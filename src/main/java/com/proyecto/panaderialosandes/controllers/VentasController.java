@@ -34,6 +34,7 @@ import com.proyecto.panaderialosandes.services.ClienteService;
 import com.proyecto.panaderialosandes.services.DetalleVentaService;
 import com.proyecto.panaderialosandes.services.ProductoService;
 import com.proyecto.panaderialosandes.services.VentasServices;
+import com.proyecto.panaderialosandes.services.correo.NotificacionService;
 
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -47,13 +48,16 @@ public class VentasController {
     private final ProductoService productoService;
     private final VentasServices ventasServices;
     private final DetalleVentaService detalleVentaService;
+    private final NotificacionService notificaciones;
 
     public VentasController(ClienteService clienteService, ProductoService productoService,
-            VentasServices ventasServices, DetalleVentaService detalleVentaService) {
+            VentasServices ventasServices, DetalleVentaService detalleVentaService,
+            NotificacionService notificaciones) {
         this.clienteService = clienteService;
         this.productoService = productoService;
         this.ventasServices = ventasServices;
         this.detalleVentaService = detalleVentaService;
+        this.notificaciones = notificaciones;
     }
 
     @GetMapping("/datosventas")
@@ -135,6 +139,7 @@ public class VentasController {
         venta.setFecha(new Date());
         venta.setTotal(total.setScale(2, RoundingMode.HALF_UP).doubleValue());
         Ventas ventaGuardada = ventasServices.guardarVenta(venta);
+        List<DetalleVentas> detallesGuardados = new java.util.ArrayList<>();
 
         for (Map.Entry<Productos, Integer> item : productosVendidos.entrySet()) {
             Productos producto = item.getKey();
@@ -148,7 +153,13 @@ public class VentasController {
             detalle.setSubtotal(precio.multiply(BigDecimal.valueOf(cantidad)).doubleValue());
             detalle.setProducto_id(producto);
             detalle.setVenta_id(ventaGuardada);
-            detalleVentaService.guardar(detalle);
+            detallesGuardados.add(detalleVentaService.guardar(detalle));
+        }
+
+        // comprobante por correo: se deja en la bandeja de salida DENTRO de esta transaccion (outbox);
+        // el envio real ocurre en segundo plano, asi la venta responde al instante
+        if (!Boolean.FALSE.equals(ventaDto.getEnviarComprobante())) {
+            notificaciones.crearComprobante(ventaGuardada, detallesGuardados);
         }
 
         logger.info("Venta {} registrada por {} con total {}", ventaGuardada.getId(),

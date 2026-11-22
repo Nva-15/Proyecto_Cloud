@@ -1023,6 +1023,111 @@
   },
   {
    "type": "row",
+   "title": "Comprobantes por correo (procesamiento asíncrono)",
+   "id": 902,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 48
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Bandeja de salida por estado",
+   "id": 903,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 49
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (estado) (panaderia_correos{estado=~\"PENDIENTE|ERROR|ENVIADO|ENTREGADO|ABIERTO|REBOTADO|RECHAZADO|FALLIDO|DESCARTADO\"})",
+     "legendFormat": "{{estado}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "description": "Cuántos comprobantes hay en cada estado. PENDIENTE/ERROR crecen si el proveedor de correo está caído y bajan solos cuando vuelve.",
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Intentos de envío por minuto (por resultado)",
+   "id": 904,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 49
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (resultado) (rate(panaderia_correos_envios_total[1m])) * 60",
+     "legendFormat": "{{resultado}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 15,
+      "stacking": {
+       "mode": "normal"
+      }
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
    "title": "Logs centralizados (Loki)",
    "id": 23,
    "collapsed": false,
@@ -1030,7 +1135,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 48
+    "y": 57
    },
    "panels": []
   },
@@ -1046,7 +1151,7 @@
     "h": 10,
     "w": 12,
     "x": 0,
-    "y": 49
+    "y": 58
    },
    "targets": [
     {
@@ -1076,7 +1181,7 @@
     "h": 10,
     "w": 12,
     "x": 12,
-    "y": 49
+    "y": 58
    },
    "targets": [
     {
@@ -1106,7 +1211,7 @@
     "h": 8,
     "w": 24,
     "x": 0,
-    "y": 59
+    "y": 68
    },
    "targets": [
     {
@@ -1133,7 +1238,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 67
+    "y": 76
    },
    "panels": [
     {

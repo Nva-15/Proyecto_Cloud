@@ -71,3 +71,19 @@ groups:
         labels: { severidad: media }
         annotations:
           resumen: "Hay peticiones esperando conexion a MySQL en {{ $labels.instance }}"
+
+  - name: correos
+    rules:
+      - alert: CorreosConProblemas
+        expr: max(panaderia_correos{estado=~"FALLIDO|REBOTADO|RECHAZADO|BLOQUEADO"}) > 0
+        for: 1m
+        labels: { severidad: baja }
+        annotations:
+          resumen: "Hay comprobantes que no llegaron (rebotados, rechazados o fallidos): revisar la pantalla Notificaciones"
+      - alert: BandejaDeSalidaAcumulada
+        expr: max(panaderia_correos{estado="PENDIENTE"}) + max(panaderia_correos{estado="ERROR"}) > 20
+        for: 5m
+        labels: { severidad: media }
+        annotations:
+          resumen: "Mas de 20 comprobantes esperando envio: el proveedor de correo podria estar caido"
+

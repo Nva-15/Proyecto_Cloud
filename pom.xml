@@ -66,6 +66,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-session-jdbc</artifactId>
 		</dependency>
+		<!-- envio de correos por SMTP (entorno simulado: Mailpit) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- patron Circuit Breaker para las llamadas al proveedor externo de IA -->
 		<dependency>
 			<groupId>io.github.resilience4j</groupId>

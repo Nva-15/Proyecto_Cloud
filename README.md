@@ -54,6 +54,7 @@ docker compose up -d --build
 |---|---|---|
 | Aplicación (por el balanceador) | http://localhost | `admin` / `Admin123!` |
 | Grafana | http://localhost:3000 | `admin` / `Grafana123!` |
+| Mailpit (bandeja de correo de prueba) | http://localhost:8025 | — |
 | Prometheus | http://localhost:9090 | — |
 
 > En Windows/Mac, si cAdvisor no muestra contenedores, el resto del monitoreo (CPU y memoria de cada réplica,
@@ -72,6 +73,23 @@ docker compose up -d --build
 | `scripts/publicar-tunel.sh` | Publica el sistema en Internet con HTTPS (Cloudflare Quick Tunnel, gratis y sin tarjeta) |
 
 Escalado manual: `docker compose up -d --scale app=4`
+
+## Comprobantes por correo (asíncronos y con trazabilidad)
+
+Al registrar una venta, el comprobante se deja en una **bandeja de salida** en la misma transacción
+(*Transactional Outbox*) y un trabajador en segundo plano lo envía: **la venta responde al instante** aunque
+el servicio de correo esté lento o caído. Cada correo queda registrado con su **línea de tiempo**
+(pendiente → enviado → entregado → abierto, o error / rebotado / fallido) en **Administración → Notificaciones**,
+donde también se puede **corregir el correo y reenviar**.
+
+| Proveedor | Cuándo se usa | Qué informa |
+|---|---|---|
+| **Brevo** (correo real) | `BREVO_API_KEY` y `BREVO_REMITENTE` en `.env` | Enviado, **entregado, abierto, rebotado, bloqueado** |
+| **Mailpit** (prueba local) | Por defecto, sin API key | Entregado en http://localhost:8025 |
+
+Errores temporales (proveedor caído, sin red) se **reintentan** con espera creciente (30 s, 1, 2, 4… min);
+errores definitivos (correo inválido, rebote) **no** se reintentan. Las réplicas compiten por la cola y una
+**reserva atómica** garantiza que cada correo se envíe una sola vez.
 
 ## Publicar el entorno simulado en Internet (sin nube, sin tarjeta)
 
@@ -107,7 +125,7 @@ terraform init && terraform plan        # VPC, subredes, firewall, NAT, GKE, Clo
 ## Desarrollo y pruebas
 
 ```bash
-./mvnw test          # 60 pruebas con H2 en memoria (no requiere MySQL)
+./mvnw test          # 76 pruebas con H2 en memoria (no requiere MySQL)
 ```
 
 Incluyen sondas de salud, métricas de Prometheus, Circuit Breaker y failover del asistente de IA, seguridad por roles y reportes.

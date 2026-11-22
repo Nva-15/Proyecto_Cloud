@@ -255,6 +255,7 @@ document.addEventListener("DOMContentLoaded", function () {
             document.getElementById("resumenProductos").appendChild(row);
         });
         document.getElementById("resumenTotal").textContent = `S/${totalVenta.toFixed(2)}`;
+        document.getElementById("resumenCorreo").textContent = correoInput.value.trim();
         document.getElementById("resumenConfirmacion").hidden = false;
         document.getElementById("resultadoConfirmacion").hidden = true;
         document.getElementById("errorVenta").hidden = true;
@@ -289,7 +290,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     cantidad: producto.cantidad,
                     subtotal: producto.subtotal
                 })),
-                total: totalVenta
+                total: totalVenta,
+                // el comprobante se envia en segundo plano: la venta no espera al correo
+                enviarComprobante: document.getElementById("enviarComprobante").checked
             };
 
             const response = await fetch("/venta", {
@@ -306,7 +309,9 @@ document.addEventListener("DOMContentLoaded", function () {
             document.getElementById("resumenConfirmacion").hidden = true;
             document.getElementById("resultadoConfirmacion").hidden = false;
             document.getElementById("mensajeVentaRegistrada").textContent =
-                `Venta #${ventaGuardada.id} registrada correctamente por S/${Number(ventaGuardada.total).toFixed(2)}.`;
+                `Venta #${ventaGuardada.id} registrada correctamente por S/${Number(ventaGuardada.total).toFixed(2)}.`
+                + (document.getElementById("enviarComprobante").checked
+                    ? " El comprobante se enviará por correo en unos segundos." : "");
             document.getElementById("cancelarConfirmacion").hidden = true;
             confirmarVentaBtn.hidden = true;
             document.getElementById("nuevaVenta").hidden = false;

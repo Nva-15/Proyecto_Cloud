@@ -14,3 +14,5 @@ data:
   # logs en JSON (formato ECS) para Cloud Logging / Loki
   LOGGING_STRUCTURED_FORMAT_CONSOLE: "ecs"
   TZ: "America/Lima"
+  # comprobantes por correo: Brevo si el Secret trae BREVO_API_KEY
+  CORREO_PROVEEDOR: "auto"

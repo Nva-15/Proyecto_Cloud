@@ -15,4 +15,6 @@ public class VentasDto {
     private ClienteDto cliente;
     private List<DetalleVentaDto> detalles;
     private double total;
+    // casilla "Enviar comprobante por correo" de la confirmacion (null = si)
+    private Boolean enviarComprobante;
 }

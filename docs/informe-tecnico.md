@@ -422,6 +422,11 @@ Usuario ──HTTPS──► red de Cloudflare ──túnel saliente──► co
 | **Primary–Replica** | MySQL GTID / Cloud SQL réplica | Redundancia de datos y base para el DRP |
 | **Graceful shutdown / Connection draining** | `server.shutdown=graceful`, `preStop`, `connectionDraining` | Escalar hacia abajo o actualizar sin cortar peticiones |
 | **External Configuration Store** | Variables de entorno, ConfigMap, Secret, Secret Manager | Misma imagen en todos los entornos |
+| **Transactional Outbox** | Tabla `notificaciones` creada en la transacción de la venta | El comprobante nunca se pierde aunque el sistema caiga justo después de vender |
+| **Procesamiento asíncrono / Queue-Based Load Leveling** | `TrabajadorCorreos` en segundo plano | La venta responde en ~40 ms sin esperar al proveedor de correo |
+| **Competing Consumers + reserva atómica** | `UPDATE … WHERE estado IN (PENDIENTE, ERROR)` en `NotificacionRepository.reservar` | Todas las réplicas envían en paralelo sin duplicar correos |
+| **Retry con backoff exponencial** | `NotificacionService.esperaReintento` | Fallas temporales se reintentan (30 s, 1, 2, 4… min); las definitivas no |
+| **Idempotencia** | `clave_idempotencia` única por venta | Repetir la operación no genera comprobantes duplicados |
 | **Infrastructure as Code** | Compose, Kubernetes, Terraform, Grafana provisionado | Entornos reproducibles y versionados |
 
 Circuit Breaker (extracto de `AsistenteIAService.java`):
@@ -493,7 +498,36 @@ script se ven peticiones atendidas como `10.10.2.2:8081, 10.10.2.3:8081`: la pri
 **Pruebas del DRP:** se borraron los clientes de la base primaria y se restauró el último respaldo
 (`restaurar-respaldo.sh`); los datos volvieron en ~1 s y la réplica los recibió automáticamente.
 
-## 3.4 Diagramas de arquitectura
+## 3.4 Procesamiento asíncrono y trazabilidad: comprobantes por correo
+
+```
+Venta ──(misma transacción)──► notificaciones: PENDIENTE ──► ✅ respuesta al vendedor (~40 ms)
+                                      │
+                 Trabajador en cada réplica (cada 5 s): reserva atómica ──► proveedor de correo
+                                      │                                      (Brevo / Mailpit)
+             ENVIADO ──► consulta de eventos a Brevo cada minuto ──► ENTREGADO · ABIERTO · REBOTADO
+             ERROR ──► reintento con espera creciente ──► … ──► FALLIDO (tras 6 intentos)
+```
+
+**Pruebas realizadas (entorno simulado, 2 réplicas):**
+
+| Prueba | Resultado |
+|---|---|
+| 9 ventas seguidas | 9 correos, **sin duplicados**; reparto entre réplicas: 1 y 8 |
+| Tiempo de respuesta de la venta | ~40 ms (el correo no la retrasa) |
+| Servidor de correo apagado durante 2 ventas | Ventas OK; correos en **ERROR** con el motivo y reintento programado |
+| Servidor de correo encendido de nuevo | Ambos correos **ENTREGADOS** solos en el intento 2 |
+| Correo con formato inválido | Rechazado al registrar el cliente; no llega a la bandeja de salida |
+
+Con **Brevo** el sistema consulta, para cada `messageId`, los eventos `delivered`, `opened`, `hardBounces`,
+`softBounces`, `blocked`, etc. y los registra en la línea de tiempo. Así se sabe si un correo **no existe**
+(rebote definitivo) aunque el envío se haya aceptado. Pantalla: **Administración → Notificaciones**.
+Alertas en Prometheus: `CorreosConProblemas` y `BandejaDeSalidaAcumulada`.
+
+**Seguridad y datos personales:** la API key de Brevo tiene permisos restringidos (solo correos transaccionales)
+y se guarda como secreto (`.env` / Secret de Kubernetes); en los logs el correo se oculta (`ma***@gmail.com`).
+
+## 3.5 Diagramas de arquitectura
 
 ### Arquitectura lógica
 
@@ -596,7 +630,7 @@ Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas e
 | `monitoreo/` | Prometheus (scrape + alertas), Grafana (datasources + tablero), Alloy |
 | `scripts/` | Demo de failover, prueba de carga, autoescalador, respaldo, restauración, promoción |
 | `.github/workflows/ci-cd.yml` | Pruebas, validación de IaC y publicación de la imagen |
-| `src/` | Código de la aplicación (60 pruebas automáticas) |
+| `src/` | Código de la aplicación (76 pruebas automáticas) |
 
 # Conclusiones
 

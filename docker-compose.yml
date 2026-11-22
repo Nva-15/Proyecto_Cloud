@@ -101,6 +101,12 @@ services:
       THYMELEAF_CACHE: "true"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # comprobantes por correo: Brevo si hay API key; si no, Mailpit (bandeja de prueba local)
+      CORREO_PROVEEDOR: ${CORREO_PROVEEDOR:-auto}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_REMITENTE: ${BREVO_REMITENTE:-}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
       # limite de memoria del contenedor -> la JVM usa 75 % como heap
       JAVA_OPTS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
     networks: [red-app, red-datos, red-monitoreo, red-salida]
@@ -121,6 +127,24 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 768M }
         reservations: { cpus: "0.25", memory: 384M }
+
+  # Bandeja de correo de PRUEBA (no envia nada a Internet): http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_DATABASE: /data/mailpit.db   # los correos se conservan aunque se reinicie el contenedor
+      TZ: America/Lima
+    volumes:
+      - datos-mailpit:/data
+    ports:
+      - "${BIND_GESTION:-127.0.0.1}:8025:8025"
+    networks: [red-app, red-gestion]
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
 
   # ---------------------------------------------------------------- capa de datos
   db-primaria:
@@ -306,3 +330,4 @@ volumes:
   datos-prometheus:
   datos-grafana:
   datos-loki:
+  datos-mailpit:
