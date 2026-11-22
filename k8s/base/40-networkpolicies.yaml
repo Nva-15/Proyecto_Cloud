@@ -1,0 +1,49 @@
+# Firewall dentro del cluster (micro-segmentacion). Por defecto se niega todo el trafico
+# entrante y solo se abre lo estrictamente necesario.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: denegar-todo-entrante
+  namespace: panaderia
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# app <- Ingress controller (trafico de usuarios) y <- Prometheus (metricas)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app-permitir-ingress-y-monitoreo
+  namespace: panaderia
+spec:
+  podSelector: { matchLabels: { app: panaderia-app } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports:
+        - { protocol: TCP, port: 8081 }
+---
+# mysql <- solo la app y el job de respaldos (subred privada de datos)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-solo-desde-app
+  namespace: panaderia
+spec:
+  podSelector: { matchLabels: { app: mysql } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: panaderia-app } }
+        - podSelector: { matchLabels: { app: respaldo-mysql } }
+      ports:
+        - { protocol: TCP, port: 3306 }
+  egress:
+    - to:                                   # solo DNS: la base de datos no sale a Internet
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }

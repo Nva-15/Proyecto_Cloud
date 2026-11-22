@@ -1,0 +1,76 @@
+# Produccion en Google Kubernetes Engine:  kubectl apply -k k8s/overlays/gke
+#  - la base de datos es Cloud SQL (HA regional, IP privada) -> se quitan el StatefulSet de MySQL y su respaldo
+#  - la imagen viene de Artifact Registry
+#  - el Ingress usa el balanceador HTTP(S) global de Google
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: panaderia
+resources:
+  - ../../base
+  - backendconfig.yaml
+images:
+  - name: panaderia-los-andes
+    newName: us-east1-docker.pkg.dev/PROYECTO_GCP/panaderia/panaderia-los-andes
+    newTag: "1.0"
+patches:
+  # sin MySQL dentro del cluster: Cloud SQL administra la alta disponibilidad y los respaldos
+  - target: { kind: StatefulSet, name: mysql }
+    patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: { name: mysql }
+  - target: { kind: Service, name: mysql }
+    patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: mysql }
+  - target: { kind: CronJob, name: respaldo-mysql }
+    patch: |
+      $patch: delete
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata: { name: respaldo-mysql }
+  - target: { kind: PersistentVolumeClaim, name: respaldos }
+    patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: { name: respaldos }
+  - target: { kind: NetworkPolicy, name: mysql-solo-desde-app }
+    patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: { name: mysql-solo-desde-app }
+  # IP privada de Cloud SQL (salida de terraform: cloud_sql_ip_privada)
+  - target: { kind: ConfigMap, name: panaderia-config }
+    patch: |
+      - op: replace
+        path: /data/DB_URL
+        value: "jdbc:mysql://CLOUD_SQL_IP_PRIVADA:3306/panaderia_los_andes?serverTimezone=America/Lima&sslMode=REQUIRED"
+  # sin contenedor de espera a MySQL interno
+  - target: { kind: Deployment, name: app }
+    patch: |
+      - op: remove
+        path: /spec/template/spec/initContainers
+      - op: add
+        path: /spec/template/metadata/annotations/cloud.google.com~1neg
+        value: '{"ingress": true}'
+  # Ingress con el balanceador externo de Google (GCLB)
+  - target: { kind: Ingress, name: panaderia }
+    patch: |
+      - op: replace
+        path: /spec/ingressClassName
+        value: gce
+      - op: add
+        path: /metadata/annotations/kubernetes.io~1ingress.global-static-ip-name
+        value: panaderia-ip
+  - target: { kind: Service, name: app }
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          cloud.google.com/neg: '{"ingress": true}'
+          cloud.google.com/backend-config: '{"default": "panaderia-backend"}'

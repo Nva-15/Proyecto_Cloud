@@ -1,0 +1,51 @@
+# Respaldos automaticos cada hora (RPO = 1 h) en un volumen persistente.
+# En GCP se suben a un bucket de Cloud Storage con versionado (ver infra/terraform).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: respaldos
+  namespace: panaderia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: respaldo-mysql
+  namespace: panaderia
+spec:
+  schedule: "0 * * * *"
+  timeZone: America/Lima
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: respaldo-mysql }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mysqldump
+              image: mysql:8.4
+              command:
+                - sh
+                - -c
+                - |
+                  f=/respaldos/panaderia_$(date +%Y%m%d_%H%M%S).sql.gz
+                  mysqldump -h mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines \
+                    --triggers --set-gtid-purged=OFF panaderia_los_andes | gzip > "$f" && echo "OK $f"
+                  find /respaldos -name '*.sql.gz' -mtime +7 -delete
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom: { secretKeyRef: { name: panaderia-secretos, key: MYSQL_ROOT_PASSWORD } }
+              volumeMounts:
+                - { name: respaldos, mountPath: /respaldos }
+          volumes:
+            - name: respaldos
+              persistentVolumeClaim: { claimName: respaldos }

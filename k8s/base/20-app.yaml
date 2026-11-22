@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: panaderia
+  labels: { app: panaderia-app }
+spec:
+  replicas: 2                              # el HPA ajusta este numero entre 2 y 6
+  revisionHistoryLimit: 5                  # permite "kubectl rollout undo" (rollback)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                          # actualizacion sin caida: primero levanta la nueva version
+      maxUnavailable: 0
+  selector:
+    matchLabels: { app: panaderia-app }
+  template:
+    metadata:
+      labels: { app: panaderia-app, capa: aplicacion }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8081"
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      # alta disponibilidad: repartir las replicas entre nodos y zonas distintas
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: panaderia-app } }
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: panaderia-app } }
+      initContainers:
+        # espera a que la base de datos acepte conexiones antes de iniciar la app
+        - name: esperar-mysql
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z -w 2 mysql 3306; do echo esperando mysql; sleep 3; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: app
+          image: panaderia-los-andes:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef: { name: panaderia-config }
+            - secretRef: { name: panaderia-secretos }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }     # base para el scheduler y para el % del HPA
+            limits: { cpu: "1", memory: 768Mi }
+          # sondas: startup (arranque lento de Java), readiness (recibe trafico) y liveness (reinicio)
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36                       # hasta 3 minutos para arrancar
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              # da tiempo al balanceador para dejar de enviar trafico antes del apagado ordenado
+              exec: { command: ["sh", "-c", "sleep 10"] }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: panaderia
+  labels: { app: panaderia-app }
+spec:
+  type: ClusterIP                          # interno: solo se publica a traves del Ingress
+  selector: { app: panaderia-app }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

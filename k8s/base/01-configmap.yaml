@@ -1,0 +1,16 @@
+# Configuracion NO sensible (12-factor: la configuracion vive en el entorno, no en la imagen)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: panaderia-config
+  namespace: panaderia
+data:
+  DB_URL: "jdbc:mysql://mysql:3306/panaderia_los_andes?serverTimezone=America/Lima&allowPublicKeyRetrieval=true&useSSL=false"
+  DB_POOL_SIZE: "10"
+  ADMIN_USERNAME: "admin"
+  THYMELEAF_CACHE: "true"
+  TOMCAT_MAX_THREADS: "50"
+  JAVA_OPTS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+  # logs en JSON (formato ECS) para Cloud Logging / Loki
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: "ecs"
+  TZ: "America/Lima"
