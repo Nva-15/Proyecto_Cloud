@@ -6,10 +6,9 @@ Proyecto final del curso **Servicios Cloud (100000S91T)**: el Sistema de Gestió
 Los Andes (ventas, inventario, clientes, usuarios, reportes y asistente de IA), desarrollado previamente por el
 equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resiliente y escalable**.
 
-* 📄 **Informe técnico:** [docs/informe-tecnico.md](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
+* 📄 **Informe técnico:** [Word](docs/informe-tecnico.docx) · [PDF](docs/informe-tecnico.pdf) · [Markdown](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
 * 🧪 **Guía para probarlo (clonar, Docker, failover, Cloudflare):** [docs/guia-instalacion.md](docs/guia-instalacion.md)
 * 🎤 **Guía de la demostración:** [docs/guia-sustentacion.md](docs/guia-sustentacion.md)
-* ☁️ **Despliegue en la nube (Oracle Cloud Always Free):** [docs/despliegue-oracle.md](docs/despliegue-oracle.md) (la red quedó creada; la VM no por falta de capacidad, ver informe §2.6)
 
 ## Arquitectura
 
@@ -103,16 +102,10 @@ docker compose up -d
 El tráfico entra por la red de Cloudflare (HTTPS) → contenedor `tunel` → balanceador Nginx → réplicas.
 No se abre ningún puerto en el router. La URL es temporal (cambia al reiniciar el túnel).
 
-## Despliegue en la nube (Oracle Cloud, gratis)
+## Kubernetes y Google Cloud (alternativa posterior para producción)
 
-En una VM ARM *Always Free* (4 OCPU, 24 GB) con Ubuntu 24.04, después de crear la VCN y abrir el puerto 80
-([guía paso a paso](docs/despliegue-oracle.md)):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/nva-15/proyecto_cloud/main/infra/oracle/instalar.sh | sudo bash
-```
-
-## Kubernetes y Google Cloud
+Preparados y validados automáticamente en el CI; **no están desplegados** (todo el sistema se ejecuta en el
+entorno simulado con Docker Compose y se publica con el túnel de Cloudflare).
 
 ```bash
 kubectl apply -k k8s/base               # kind / minikube / Docker Desktop
