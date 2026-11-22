@@ -110,12 +110,15 @@ class ComprobantesPorCorreoTest {
     }
 
     private Notificacion vender(String correo, Boolean enviarComprobante) throws Exception {
+        return vender(correo, enviarComprobante, usuarios.findByUsername("admin").orElseThrow());
+    }
+
+    private Notificacion vender(String correo, Boolean enviarComprobante, Usuarios vendedor) throws Exception {
         Clientes c = new Clientes();
         c.setNombre("Cliente Correo");
         c.setDni(String.valueOf(10000000 + (int) (Math.random() * 8999999)));
         c.setCorreo(correo);
         c = clientes.save(c);
-        Usuarios vendedor = usuarios.findByUsername("admin").orElseThrow();
         String venta = """
                 {"cliente_id": {"id": %d}, "detalles": [{"producto_id": {"id": %d}, "cantidad": 4, "subtotal": 1.2}],
                  "total": 1.2 %s}
@@ -143,6 +146,27 @@ class ComprobantesPorCorreoTest {
         // el HTML escapa los datos: un nombre de producto no puede inyectar etiquetas
         assertTrue(n.getContenidoHtml().contains("Pan &lt;francés&gt;"));
         assertTrue(n.getContenidoHtml().contains("S/ 1.20"));
+    }
+
+    @Test
+    void elComprobanteMuestraAlCajeroQueVendioConSuNombreActual() throws Exception {
+        Usuarios cajera = usuarios.findByUsername("lucia").orElseGet(() -> {
+            Usuarios u = new Usuarios();
+            u.setUsername("lucia");
+            u.setNombre("Lucía Cajera");
+            u.setPassword("x");
+            u.setRol("VENDEDOR");
+            u.setEstado("activo");
+            return usuarios.save(u);
+        });
+        // el administrador le cambia el nombre mientras ella tiene la sesion abierta (la sesion guarda el viejo)
+        Usuarios enBaseDeDatos = usuarios.findById(cajera.getId()).orElseThrow();
+        enBaseDeDatos.setNombre("Lucía Ramos");
+        usuarios.save(enBaseDeDatos);
+
+        Notificacion n = vender("cliente@gmail.com", true, cajera);
+        assertTrue(n.getContenidoHtml().contains("<b>Atendido por:</b> Lucía Ramos"), "debe mostrar a la cajera");
+        assertFalse(n.getContenidoHtml().contains("Administrador"));
     }
 
     @Test

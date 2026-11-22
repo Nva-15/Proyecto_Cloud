@@ -35,6 +35,7 @@ import com.proyecto.panaderialosandes.services.DetalleVentaService;
 import com.proyecto.panaderialosandes.services.ProductoService;
 import com.proyecto.panaderialosandes.services.VentasServices;
 import com.proyecto.panaderialosandes.services.correo.NotificacionService;
+import com.proyecto.panaderialosandes.repositorios.UsuarioRepository;
 
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -49,15 +50,17 @@ public class VentasController {
     private final VentasServices ventasServices;
     private final DetalleVentaService detalleVentaService;
     private final NotificacionService notificaciones;
+    private final UsuarioRepository usuarioRepository;
 
     public VentasController(ClienteService clienteService, ProductoService productoService,
             VentasServices ventasServices, DetalleVentaService detalleVentaService,
-            NotificacionService notificaciones) {
+            NotificacionService notificaciones, UsuarioRepository usuarioRepository) {
         this.clienteService = clienteService;
         this.productoService = productoService;
         this.ventasServices = ventasServices;
         this.detalleVentaService = detalleVentaService;
         this.notificaciones = notificaciones;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @GetMapping("/datosventas")
@@ -135,7 +138,11 @@ public class VentasController {
         Clientes cliente = resolverCliente(ventaDto);
         Ventas venta = new Ventas();
         venta.setCliente_id(cliente);
-        venta.setUsuario_id(userAtenticado);
+        // el cajero que vende es el usuario con sesion iniciada; se lee de la base de datos (y no de la copia
+        // guardada en la sesion) para que el comprobante muestre su nombre actual
+        Usuarios cajero = userAtenticado.getId() == null ? userAtenticado
+                : usuarioRepository.findById(userAtenticado.getId()).orElse(userAtenticado);
+        venta.setUsuario_id(cajero);
         venta.setFecha(new Date());
         venta.setTotal(total.setScale(2, RoundingMode.HALF_UP).doubleValue());
         Ventas ventaGuardada = ventasServices.guardarVenta(venta);

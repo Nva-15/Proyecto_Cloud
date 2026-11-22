@@ -35,6 +35,9 @@ public class DataInitializer implements CommandLineRunner {
     @Value("${app.admin.username:admin}")
     private String adminUsername;
 
+    @Value("${app.admin.nombre:Administrador}")
+    private String adminNombre;
+
     @Value("${app.admin.password:}")
     private String adminPassword;
 
@@ -96,7 +99,7 @@ public class DataInitializer implements CommandLineRunner {
                 return;
             }
             Usuarios admin = new Usuarios();
-            admin.setNombre("Administrador");
+            admin.setNombre(adminNombre);
             admin.setUsername(adminUsername);
             admin.setPassword(adminPassword);
             admin.setRol("ADMIN");
