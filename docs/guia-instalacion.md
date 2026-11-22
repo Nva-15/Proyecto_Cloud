@@ -5,11 +5,24 @@ el sistema en Internet con Cloudflare. Pensada para **Windows + Docker Desktop**
 
 ## 0. Requisitos (una sola vez)
 
-| Programa | Para qué | Nota |
+Solo se instalan **dos programas**. MySQL, Grafana, Prometheus, Nginx, Java, etc. **no se instalan**:
+Docker los descarga como imágenes en el paso 3 y los ejecuta en contenedores.
+
+| Programa | Descarga | Nota |
 |---|---|---|
-| **Git for Windows** | Clonar el repo y usar **Git Bash** | Los scripts `.sh` se ejecutan en Git Bash |
-| **Docker Desktop** | Ejecutar los contenedores | Debe estar **abierto** (ballena en verde) antes de cada comando |
-| RAM / disco | ~6 GB de RAM libres y ~10 GB de disco | Cerrar XAMPP (usa el puerto 80) |
+| **Git for Windows** | https://git-scm.com/download/win | Instalar con las opciones por defecto; incluye **Git Bash** (ahí se ejecutan los scripts `.sh`) |
+| **Docker Desktop** | https://www.docker.com/products/docker-desktop/ | Al instalar, dejar marcado **Use WSL 2**. Reiniciar la PC si lo pide. Debe estar **abierto** (ballena en verde) antes de cada comando |
+| RAM / disco | — | ~6 GB de RAM libres y ~10 GB de disco. Cerrar XAMPP (usa los puertos 80 y 3306) |
+
+Comprobar en Git Bash que ambos están instalados:
+
+```bash
+git --version
+docker --version
+docker compose version
+```
+
+> No hace falta instalar MySQL, XAMPP, Workbench, Java, Maven, Grafana ni Prometheus.
 
 ## 1. Clonar el repositorio
 
@@ -31,20 +44,52 @@ cp .env.example .env
 Funciona tal cual. Sin API keys: el asistente de IA queda deshabilitado y los correos llegan a Mailpit
 (bandeja de prueba local). Si el puerto 80 está ocupado, en `.env` cambia `PUERTO_PUBLICO=8080`.
 
-## 3. Descargar imágenes y levantar todo
+## 3. Descargar las imágenes y levantar todo
+
+### 3.1 Descargar las imágenes (~2–3 GB, una sola vez)
+
+```bash
+docker compose pull --ignore-buildable
+```
+
+Descarga todos los servicios que el sistema necesita:
+
+| Imagen | Servicio |
+|---|---|
+| `mysql:8.4` | Base de datos **primaria**, **réplica** y respaldos |
+| `nginx:1.29-alpine` | Balanceador de carga (punto de entrada en el puerto 80) |
+| `prom/prometheus` | **Prometheus**: métricas y alertas |
+| `grafana/grafana` | **Grafana**: tablero de monitoreo |
+| `grafana/loki`, `grafana/alloy` | Logs centralizados |
+| `gcr.io/cadvisor/cadvisor`, `prom/mysqld-exporter`, `nginx/nginx-prometheus-exporter` | Métricas de contenedores, MySQL y Nginx |
+| `axllent/mailpit` | Bandeja de correos de prueba |
+| `cloudflare/cloudflared` | Túnel de Cloudflare (se descarga al publicar, paso 5) |
+
+> La imagen de la aplicación (`panaderia-los-andes`) no se descarga: se construye en el paso siguiente.
+> Si tu Docker es antiguo y no reconoce `--ignore-buildable`, usa `docker compose pull` y el aviso
+> `pull access denied` de `panaderia-los-andes` es normal.
+
+### 3.2 Construir la aplicación y levantar todo
 
 ```bash
 docker compose up -d --build
 ```
 
-La primera vez tarda **5–10 min**: descarga las imágenes (MySQL, Nginx, Prometheus, Grafana, Loki…)
-y construye la imagen de la aplicación. Revisar el estado:
+Construye la imagen de la aplicación (descarga Java 21 y Maven dentro de Docker y compila el código, 3–5 min)
+y levanta todos los contenedores. La base de datos se crea sola con sus tablas y el usuario `admin`.
+
+### 3.3 Verificar que todo esté corriendo
 
 ```bash
 docker compose ps
 ```
 
-Esperar a que `app`, `db-primaria`, `db-replica` y `balanceador` digan **healthy** (1–2 min más).
+Esperar 1–2 min a que todos digan **running** y los principales **(healthy)**: `app` (2 réplicas),
+`balanceador`, `db-primaria`, `db-replica`, `prometheus`, `grafana`, `loki`, `alloy`, `mailpit`,
+`respaldo`, `cadvisor`, `mysqld-exporter`, `nginx-exporter`. En Docker Desktop → **Containers** se ve el
+grupo `panaderia-cloud` con todos en verde.
+
+Luego abrir cada servicio en el navegador:
 
 | Servicio | URL | Usuario |
 |---|---|---|
@@ -52,6 +97,21 @@ Esperar a que `app`, `db-primaria`, `db-replica` y `balanceador` digan **healthy
 | Grafana | http://localhost:3000 | `admin` / `Grafana123!` |
 | Mailpit (correos de prueba) | http://localhost:8025 | — |
 | Prometheus | http://localhost:9090 | — |
+
+Comprobaciones rápidas:
+
+* **Aplicación:** iniciar sesión y registrar una venta de prueba.
+* **Prometheus:** http://localhost:9090/targets → todos los destinos en **UP** (las 2 réplicas, MySQL, Nginx…).
+* **Grafana:** Dashboards → **Panadería Los Andes · Infraestructura Cloud**: los paneles muestran datos
+  (Grafana ya viene configurado, no hay que crear nada).
+* **MySQL (opcional, con Workbench):** la base de datos está dentro de Docker. Para verla desde Workbench:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.admin.yml up -d
+  ```
+
+  Conexión en Workbench: host `127.0.0.1`, puerto **3307** (primaria) o **3308** (réplica), usuario `root`,
+  contraseña = `MYSQL_ROOT_PASSWORD` del `.env` (`root_cambiar`). Para cerrar ese acceso: `docker compose up -d`.
 
 ## 4. Prueba de caída de una réplica (se ve en Grafana)
 
@@ -122,6 +182,8 @@ Para bajar cambios nuevos del repo: `git pull` y `docker compose up -d --build`.
 |---|---|
 | `error during connect` / `cannot find the file specified` | Docker Desktop no está abierto |
 | `port is already allocated` (puerto 80) | Cerrar XAMPP/IIS o usar `PUERTO_PUBLICO=8080` en `.env` |
+| `docker compose pull` corta con `EOF` / `TLS handshake timeout` | Problema de red: volver a ejecutar el mismo comando (continúa donde quedó) |
+| `WSL 2 installation is incomplete` | Ejecutar `wsl --update` en PowerShell como administrador y reiniciar |
 | `bad interpreter` o `\r` al ejecutar un `.sh` | `git config --global core.autocrlf false`, borrar la carpeta y clonar de nuevo |
 | Un contenedor queda `unhealthy` | `docker compose logs app --tail 50` y `docker compose restart app` |
 | La PC se pone lenta | Docker Desktop → Settings → Resources: asignar al menos 6 GB de RAM |
