@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Usuarios · Panadería Los Andes</title>
+    <th:block th:replace="~{componentes/head :: recursos}"></th:block>
+    <style>
+        .avatar-fila { width: 34px; height: 34px; border-radius: 50%; background: var(--beige); color: var(--cafe-oscuro);
+            display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .8rem; }
+    </style>
+</head>
+
+<body>
+    <div th:replace="~{componentes/header :: miCabecera}"></div>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <div>
+                <h1>Usuarios</h1>
+                <p>Personas con acceso al sistema y su rol</p>
+            </div>
+            <a th:href="@{/login/nuevo}" class="btn btn-marca">
+                <i class="fas fa-user-plus me-2"></i>Nuevo usuario
+            </a>
+        </div>
+
+        <div class="tarjeta">
+            <div class="table-responsive">
+                <table class="tabla">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Usuario</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="usuario : ${usuarios}">
+                            <td class="leyenda" th:text="${usuario.id}"></td>
+                            <td>
+                                <span class="avatar-fila me-2" th:text="${#strings.toUpperCase(#strings.substring(usuario.nombre + '?', 0, 1))}">A</span>
+                                <strong th:text="${usuario.nombre}"></strong>
+                            </td>
+                            <td th:text="${usuario.username}"></td>
+                            <td>
+                                <span class="estado" th:classappend="${#strings.equalsIgnoreCase(usuario.rol, 'admin')} ? 'e-info' : 'e-neutro'"
+                                    th:text="${#strings.toUpperCase(usuario.rol)}"></span>
+                            </td>
+                            <td>
+                                <form th:action="@{/principal/cambiar_estado}" method="post" class="d-inline">
+                                    <input type="hidden" name="id" th:value="${usuario.id}">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                            th:checked="${usuario.estado == 'activo'}"
+                                            th:id="|estadoSwitch-${usuario.id}|" onchange="cambiarEstado(this)">
+                                        <label class="form-check-label small fw-bold" th:for="|estadoSwitch-${usuario.id}|">
+                                            <span th:text="${usuario.estado == 'activo' ? 'Activo' : 'Inactivo'}"
+                                                th:class="${usuario.estado == 'activo' ? 'text-success' : 'text-danger'}"></span>
+                                        </label>
+                                    </div>
+                                </form>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a type="button" data-bs-toggle="modal" data-bs-target="#exampleModal"
+                                    class="btn btn-icono" th:id="'btnEditar-' + ${usuario.id}"
+                                    th:attr="data-id=${usuario.id}" title="Editar">
+                                    <i class="fas fa-pen"></i>
+                                </a>
+                                <form th:action="@{/login/eliminar-usuario/{id}(id=${usuario.id})}" method="post"
+                                    class="d-inline">
+                                    <button type="submit" class="btn btn-icono text-danger" title="Eliminar"
+                                        onclick="return confirm('¿Está seguro de eliminar este usuario?')">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(usuarios)}">
+                            <td colspan="6"><div class="vacio"><i class="fas fa-users"></i>No hay usuarios registrados</div></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="pie-tabla" th:unless="${#lists.isEmpty(usuarios)}">
+                <span th:text="${#lists.size(usuarios) + ' usuarios'}"></span>
+                <span>El rol ADMIN ve reportes, usuarios y automatizaciones; VENDEDOR solo la operación diaria</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- modal para editar el usuario (uno solo, lo llena actualizar_usuario.js) -->
+    <div class="modal fade" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="exampleModalLabel">Actualizar usuario</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form>
+                        <div class="mb-3">
+                            <label class="form-label" for="nombreEditar">Nombre completo</label>
+                            <input type="text" class="form-control" id="nombreEditar" name="nombre"
+                                placeholder="Nombre completo" autocomplete="off" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="usernameEditar">Nombre de usuario</label>
+                            <input type="text" class="form-control" id="usernameEditar" name="username"
+                                placeholder="Nombre de usuario" autocomplete="off" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="rolEditar">Rol</label>
+                            <select class="form-select" id="rolEditar" name="rol">
+                                <option value="admin">Admin</option>
+                                <option value="vendedor">Vendedor</option>
+                            </select>
+                        </div>
+                        <div class="mb-1">
+                            <label class="form-label" for="passwordEditar">Nueva contraseña <span class="leyenda">(opcional)</span></label>
+                            <input type="password" class="form-control" id="passwordEditar" autocomplete="new-password"
+                                placeholder="Déjala vacía para no cambiarla">
+                            <div class="leyenda mt-1">Mínimo 5 caracteres, con mayúscula, minúscula, número y carácter especial.</div>
+                        </div>
+                    </form>
+                    <p th:if="${error}" th:text="${error}" class="alerta-marca error mb-0 mt-3"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-contorno" data-bs-dismiss="modal">Cancelar</button>
+                    <button id="btnGuardar" type="button" class="btn btn-marca">Guardar cambios</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/actualizar_usuario.js}" defer></script>
+    <script>
+        function cambiarEstado(checkbox) {
+            // agrega un campo oculto con el nuevo estado y envia el formulario
+            const form = checkbox.form;
+            const estadoInput = document.createElement('input');
+            estadoInput.type = 'hidden';
+            estadoInput.name = 'nuevoEstado';
+            estadoInput.value = checkbox.checked ? 'activo' : 'inactivo';
+            form.appendChild(estadoInput);
+            form.submit();
+        }
+    </script>
+</body>
+
+</html>

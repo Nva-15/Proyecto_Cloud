@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso denegado · Panadería Los Andes</title>
+    <th:block th:replace="~{componentes/head :: recursos}"></th:block>
+</head>
+<body>
+    <div class="pantalla-simple">
+        <div class="tarjeta text-center" style="max-width:480px">
+            <div class="tarjeta-cuerpo p-4">
+                <div class="marca-logo"><i class="fas fa-lock"></i></div>
+                <span class="estado e-peligro mb-2">403</span>
+                <h1 class="h3 fw-bold mt-2" style="color:var(--cafe-oscuro)">Acceso denegado</h1>
+                <p class="leyenda mb-4">Esta sección es solo para administradores. Si la necesitas, pide acceso al administrador de la panadería.</p>
+                <a th:href="@{/principal/inicio}" class="btn btn-marca"><i class="fas fa-house me-2"></i>Volver al inicio</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

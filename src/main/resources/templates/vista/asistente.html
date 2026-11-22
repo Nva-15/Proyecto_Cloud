@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente IA · Panadería Los Andes</title>
+    <th:block th:replace="~{componentes/head :: recursos}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/asistente.css}">
+</head>
+
+<body>
+    <div th:replace="~{componentes/header :: miCabecera}"></div>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <div>
+                <h1><i class="fas fa-robot me-2 icono-asistente"></i>Asistente Los Andes</h1>
+                <p>Pregunta en lenguaje natural sobre las ventas, el inventario y los sensores de la tienda</p>
+            </div>
+        </div>
+
+        <div th:unless="${iaConfigurada}" class="alerta-marca error mb-3">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            El asistente de IA no está configurado. Un administrador debe agregar la variable de entorno
+            <code>GROQ_API_KEY</code> o <code>GEMINI_API_KEY</code>.
+        </div>
+
+        <!-- acciones rapidas: cada una usa una tecnica de prompt distinta -->
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button class="btn btn-trigo btn-sm accion-rapida" data-modo="PLAN_PRODUCCION">
+                <i class="fas fa-bread-slice me-1"></i>Plan de producción de mañana
+            </button>
+            <button class="btn btn-trigo btn-sm accion-rapida" data-modo="PROMOCION">
+                <i class="fas fa-bullhorn me-1"></i>Promoción del día para redes
+            </button>
+            <button class="btn btn-suave btn-sm pregunta-sugerida"
+                data-texto="¿Cuánto vendimos esta semana y cuál fue el producto más vendido?">
+                Ventas de la semana
+            </button>
+            <button class="btn btn-suave btn-sm pregunta-sugerida"
+                data-texto="¿Qué productos tienen stock bajo o están agotados?">
+                Stock bajo
+            </button>
+        </div>
+
+        <div class="tarjeta overflow-hidden">
+            <div id="chat" class="card-body chat">
+                <div class="mensaje asistente">
+                    <div class="burbuja">
+                        ¡Hola! Soy el asistente de la panadería. Puedo consultar las ventas y el inventario del
+                        sistema. Prueba con una de las acciones de arriba o escribe tu pregunta.
+                    </div>
+                </div>
+            </div>
+            <div class="tarjeta-cuerpo border-top">
+                <form id="formChat" class="d-flex gap-2">
+                    <input id="pregunta" type="text" class="form-control" autocomplete="off" maxlength="500"
+                        placeholder="Ej.: ¿Cuántos panes franceses vendimos ayer?" th:disabled="${!iaConfigurada}">
+                    <button id="btnEnviar" type="submit" class="btn btn-marca" th:disabled="${!iaConfigurada}">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                    <button id="btnLimpiar" type="button" class="btn btn-contorno" title="Nueva conversación">
+                        <i class="fas fa-eraser"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <p class="leyenda mt-2 mb-0">
+            Las respuestas son generadas por IA a partir de los datos del sistema; verifica las cifras importantes
+            en los reportes.
+        </p>
+    </main>
+
+    <script th:src="@{/js/asistente.js}"></script>
+</body>
+
+</html>
