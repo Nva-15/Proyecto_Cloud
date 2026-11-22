@@ -1,8 +1,7 @@
 # Guía de la demostración práctica (Semana 18)
 
-Duración sugerida: 12–15 minutos de demo. **En la nube (Oracle):** usar `http://IP_PUBLICA` y ejecutar los
-scripts por SSH en `/opt/panaderia`; Grafana y Prometheus por túnel SSH (ver `docs/despliegue-oracle.md`).
-**En local (plan B):** preparar **antes** de la clase. Para que el docente abra la app desde su celular,
+Duración sugerida: 12–15 minutos de demo. **Se presenta en local** (la VM de Oracle no se pudo crear por falta
+de capacidad: mostrar las capturas de la sección 2.6 del informe). Preparar **antes** de la clase. Para que el docente abra la app desde su celular,
 publicar el entorno con `./scripts/publicar-tunel.sh` (URL `https://…trycloudflare.com`; mostrarla como QR):
 
 ```bash

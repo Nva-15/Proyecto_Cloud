@@ -8,7 +8,7 @@ equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resi
 
 * 📄 **Informe técnico:** [docs/informe-tecnico.md](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
 * 🎤 **Guía de la demostración:** [docs/guia-sustentacion.md](docs/guia-sustentacion.md)
-* ☁️ **Despliegue en la nube (Oracle Cloud Always Free):** [docs/despliegue-oracle.md](docs/despliegue-oracle.md)
+* ☁️ **Despliegue en la nube (Oracle Cloud Always Free):** [docs/despliegue-oracle.md](docs/despliegue-oracle.md) (la red quedó creada; la VM no por falta de capacidad, ver informe §2.6)
 
 ## Arquitectura
 
@@ -125,7 +125,7 @@ terraform init && terraform plan        # VPC, subredes, firewall, NAT, GKE, Clo
 ## Desarrollo y pruebas
 
 ```bash
-./mvnw test          # 80 pruebas con H2 en memoria (no requiere MySQL)
+./mvnw test          # 81 pruebas con H2 en memoria (no requiere MySQL)
 ```
 
 Incluyen sondas de salud, métricas de Prometheus, Circuit Breaker y failover del asistente de IA, seguridad por roles y reportes.

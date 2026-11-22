@@ -30,7 +30,9 @@ y obtener reportes de ventas e inventario para decidir cuánto producir cada dí
 | Productos e inventario | Alta, búsqueda, edición de stock, activar/desactivar, filtros de stock bajo |
 | Reportes | Inventario (PDF y Excel) y ventas por fecha, categoría y usuario (CSV) |
 | Usuarios y seguridad | Roles `ADMIN` / `VENDEDOR`, contraseñas BCrypt, Spring Security |
-| Asistente IA | Chat sobre ventas e inventario con datos reales (Groq o Gemini, *function calling*) |
+| Asistente IA "Pandito" | Botón flotante en todas las pantallas; chat sobre ventas e inventario con datos reales (Groq o Gemini, *function calling*). Solo el `ADMIN` puede consultar las compras de un cliente por DNI |
+| Comprobantes por correo | Envío asíncrono del comprobante de cada venta (Brevo o Mailpit) con línea de tiempo de entrega |
+| Notificaciones | Pantalla del administrador con el estado de cada correo (enviado, entregado, abierto, rebotado) y reenvío |
 
 **Arquitectura inicial (diagnóstico).** Monolito en capas con Spring Boot 4.1 / Java 21:
 `controllers → services → repositorios (Spring Data JPA) → MySQL`, vistas Thymeleaf + Bootstrap.
@@ -57,6 +59,11 @@ y que agregaban dependencias externas difíciles de demostrar en la nube. Se ret
 
 Se mantuvo el **asistente de IA** (la guía cita "asistentes como Jarvis" como ejemplo de sistema base) y se usa
 para demostrar el patrón **Circuit Breaker**. Si no se configura una API key, el sistema funciona igual.
+
+**Versión integrada.** Se tomó como base la versión que el equipo tenía en producción para otro curso
+(Spring Boot 4.1, asistente flotante, hora de Perú, productos vendidos hoy) y sobre ella se agregó lo cloud.
+Además se simplificó la interfaz: se quitaron accesos duplicados, el menú lateral es **contraíble** (flecha,
+se recuerda la preferencia y se pliega solo en la pantalla de venta) y el botón del asistente tiene efecto neón.
 
 ## 1.2 Análisis de requerimientos cloud
 
@@ -86,6 +93,7 @@ acceso desde tablets/PC del local y del dueño desde su celular.
 | Imagen Docker | 184 MB comprimida (521 MB en disco) | Multi-etapa con JRE Alpine |
 | Tráfico de red | ~2–3 GB/mes de salida | 400 ventas/día × ~25 páginas × ~15 KB + recursos estáticos (cacheados 7 días) |
 | Disponibilidad objetivo | 99,5 % mensual (≈ 3,6 h de caída máxima) | Horario comercial crítico; sin réplicas el objetivo no es alcanzable |
+| Correo transaccional | ~400 comprobantes/día como máximo (si todos los clientes dejan su correo) | Plan gratuito de Brevo: 300 correos/día — suficiente para el uso real (no todos piden comprobante); en el entorno simulado se usa Mailpit sin límite |
 
 ## 1.3 Estrategia de virtualización y almacenamiento
 
@@ -100,13 +108,15 @@ acceso desde tablets/PC del local y del dueño desde su celular.
 
 | Alternativa | Ventajas | Desventajas | Decisión |
 |---|---|---|---|
-| IaaS (VM con Docker Compose) | Gratis en Oracle Cloud Always Free, control total, siempre encendida | El equipo administra SO, parches, HA y respaldos; una sola VM | **Despliegue real actual** (Oracle Cloud) y entorno simulado local |
+| IaaS (VM con Docker Compose) | Control total, barato; Oracle Cloud ofrece una VM ARM gratuita | El equipo administra SO, parches, HA y respaldos; una sola VM | **Entorno simulado** (Docker Compose) publicado con túnel HTTPS; la VM de Oracle no se pudo crear por falta de capacidad (sección 2.6) |
 | PaaS puro (App Engine / Cloud Run / Render) | Cero administración | Menos control de red; sesión y estado deben externalizarse igual; limitado para demostrar redes y orquestación | Descartado como entorno principal |
 | **Contenedores orquestados (GKE) + Cloud SQL** | Autoescalado, autorecuperación, despliegues sin caída; la BD (lo más crítico) la administra Google con HA y respaldos | Mayor complejidad | **Elegido** |
 
-**Despliegue en dos etapas.** (1) *Actual, sin costo:* el stack completo de Docker Compose en una VM ARM
-*Always Free* de **Oracle Cloud** (4 OCPU, 24 GB RAM), con VCN, subred pública/privada y Security Lists
-(ver sección 2.6). (2) *Producción objetivo:* la arquitectura en Google Cloud definida en Terraform.
+**Despliegue en dos etapas.** (1) *Actual, sin costo:* el stack completo de Docker Compose (15 contenedores,
+6 redes aisladas) en la PC del equipo, publicado en Internet con **HTTPS** mediante un túnel de Cloudflare
+(sección 2.7). Se intentó llevarlo a una VM *Always Free* de **Oracle Cloud**: la red (VCN, subredes,
+Security List y alerta de presupuesto) quedó creada, pero la VM no, por falta de capacidad en la región
+(sección 2.6). (2) *Producción objetivo:* la arquitectura en Google Cloud definida en Terraform.
 En la etapa objetivo, la aplicación se ejecuta en **GKE regional** (contenedores, el equipo controla la orquestación) y los datos en
 **Cloud SQL** (PaaS, Google se encarga de la alta disponibilidad, parches y respaldos). Por eso el modelo es **híbrido**.
 
@@ -201,6 +211,8 @@ Los demás servicios usan **imágenes oficiales** con versión fija (no `latest`
 | `grafana` | grafana/grafana | 1 | Tableros (provisionados como código) |
 | `loki` + `alloy` | grafana/loki, grafana/alloy | 1 + 1 | Logs centralizados de todos los contenedores |
 | `cadvisor`, `mysqld-exporter`, `nginx-exporter` | | 1 c/u | Métricas de contenedores, MySQL y Nginx |
+| `mailpit` | axllent/mailpit | 1 | Servidor de correo de prueba (bandeja en `127.0.0.1:8025`) cuando no se usa Brevo |
+| `tunel` (perfil opcional) | cloudflare/cloudflared | 1 | Publica el balanceador en Internet con HTTPS (sección 2.7) |
 
 Mecanismos de orquestación usados: `depends_on` con `condition: service_healthy` (orden de arranque),
 `healthcheck` en cada servicio crítico, `restart: unless-stopped` (autorecuperación),
@@ -261,17 +273,19 @@ flowchart LR
   R --> B
   PR -. métricas .-> A1 & A2 & AN & LB & P & R
   ADM --> G & PR
-  A1 & A2 & AN -->|red-salida / NAT| IA[(API de IA)]
+  A1 & A2 & AN -->|red-salida / NAT| IA[(APIs de IA y Brevo)]
+  A1 & A2 & AN --> MP[Mailpit]
+  ADM --> MP
 ```
 
 | Red Docker | CIDR | `internal` | Quién está | Equivalente en GCP |
 |---|---|---|---|---|
 | `red-publica` | 10.10.1.0/24 | No | balanceador (único puerto publicado: 80) | Balanceador HTTP(S) global + Cloud Armor |
-| `red-app` | 10.10.2.0/24 | **Sí** | balanceador, réplicas de la app | Subred privada de GKE (nodos sin IP pública) |
+| `red-app` | 10.10.2.0/24 | **Sí** | balanceador, réplicas de la app, Mailpit | Subred privada de GKE (nodos sin IP pública) |
 | `red-datos` | 10.10.3.0/24 | **Sí** | app, MySQL, respaldo, exportador | Rango privado de Cloud SQL (Private Service Access) |
 | `red-monitoreo` | 10.10.4.0/24 | **Sí** | Prometheus, Loki, Grafana, exportadores | Cloud Monitoring / Managed Prometheus |
-| `red-gestion` | 10.10.5.0/24 | No (solo `127.0.0.1`) | Grafana, Prometheus | Bastion con IAP |
-| `red-salida` | 10.10.6.0/24 | No (sin puertos) | app | Cloud NAT |
+| `red-gestion` | 10.10.5.0/24 | No (solo `127.0.0.1`) | Grafana, Prometheus, Mailpit | Bastion con IAP |
+| `red-salida` | 10.10.6.0/24 | No (sin puertos) | app (salida a las APIs de IA y a Brevo) | Cloud NAT |
 
 `internal: true` significa que la red no tiene ruta a Internet y no puede publicar puertos: es el equivalente a una
 subred privada con la regla de firewall "denegar todo". La base de datos **no es alcanzable** desde el balanceador
@@ -302,7 +316,9 @@ ni desde Internet; el endpoint `/actuator` responde `404` desde fuera (solo Prom
 **Otras medidas de seguridad:** contraseñas fuera del repositorio (`.env`, Secret, Secret Manager);
 usuarios de MySQL con mínimo privilegio (`replicador`, `exporter`, `respaldo`); Cloud SQL solo con IP privada y TLS;
 contenedores no root; cabeceras de seguridad y `server_tokens off` en Nginx; *throttling* en `/login`
-(10 intentos por minuto) contra fuerza bruta.
+(10 intentos por minuto) contra fuerza bruta. El acceso del administrador a MySQL (por ejemplo con
+MySQL Workbench) se abre solo cuando se necesita con `docker-compose.admin.yml`, publicado en `127.0.0.1:3307`
+(primaria) y `127.0.0.1:3308` (réplica): nunca queda expuesto a la red.
 
 ## 2.4 Monitoreo y métricas
 
@@ -315,15 +331,18 @@ contenedores no root; cabeceras de seguridad y `server_tokens off` en Nginx; *th
 | cAdvisor | CPU, memoria, red y disco por contenedor | Exportador |
 | **Loki + Alloy** | Logs de todos los contenedores (la app y el balanceador en JSON) | Logs centralizados |
 | **Grafana** | Tablero "Panadería Los Andes · Infraestructura Cloud" provisionado como código | Visualización |
+| Métricas de negocio | `panaderia_correos{estado}` (correos por estado) y `panaderia_correos_envios_total{resultado}` | Fila "Comprobantes por correo" |
 
 ![Tablero de Grafana durante la prueba de carga](img/grafana-carga.png)
 
 ![Prometheus descubre automáticamente todas las réplicas y exportadores](img/prometheus-targets.png)
 
+![El mismo tablero en la laptop del equipo, con el stack levantado en Docker Desktop (Windows)](img/grafana-laptop.png)
+
 **Alertas** ([`monitoreo/prometheus/alertas.yml`](../monitoreo/prometheus/alertas.yml)):
 `ReplicaCaida`, `MenosDeDosReplicas`, `BaseDeDatosCaida`, `ReplicacionDetenida`, `RetrasoDeReplicacion`,
 `CpuAltaEnLaAplicacion`, `MemoriaHeapAlta`, `ErroresHttp5xx`, `LatenciaAlta`, `CircuitoIAAbierto`,
-`PoolDeConexionesSaturado`.
+`PoolDeConexionesSaturado`, `CorreosConProblemas`, `BandejaDeSalidaAcumulada` (13 reglas en total).
 
 ![Reglas de alerta cargadas en Prometheus](img/prometheus-alertas.png)
 
@@ -365,24 +384,54 @@ Resultado de k6: **18 705 peticiones, 0 % de errores, latencia p95 = 1,02 s** (e
 ejecutaba todo el stack a la vez). Prometheus descubre solo las réplicas nuevas (DNS) y Nginx empieza a
 enviarles tráfico en ≤ 5 s sin reiniciarse.
 
-## 2.6 Despliegue en la nube: Oracle Cloud Always Free
+## 2.6 Intento de despliegue en Oracle Cloud (Always Free)
 
-El sistema se despliega en una VM **VM.Standard.A1.Flex** (ARM Ampere, 4 OCPU, 24 GB, Ubuntu 24.04) del nivel
-gratuito de Oracle Cloud, con el script [`infra/oracle/instalar.sh`](../infra/oracle/instalar.sh) (instala Docker,
-configura el firewall, genera contraseñas aleatorias y levanta el stack). Guía: [`docs/despliegue-oracle.md`](despliegue-oracle.md).
+El objetivo era ejecutar el stack en una VM **VM.Standard.A1.Flex** (ARM Ampere, hasta 4 OCPU y 24 GB gratis,
+Ubuntu 24.04) con el script [`infra/oracle/instalar.sh`](../infra/oracle/instalar.sh) (instala Docker, configura el
+firewall, genera contraseñas aleatorias y levanta el stack). Guía: [`docs/despliegue-oracle.md`](despliegue-oracle.md).
+
+**Lo que sí quedó creado en OCI (región `sa-bogota-1`):**
 
 | Recurso OCI | Configuración |
 |---|---|
 | VCN `panaderia-vcn` | 10.0.0.0/16 con Internet Gateway, NAT Gateway y Service Gateway |
-| Subred pública | 10.0.0.0/24 — VM con IP pública |
-| Subred privada | 10.0.1.0/24 — salida por NAT, reservada para separar la capa de datos al crecer |
+| Subred pública | 10.0.0.0/24 — para la VM con IP pública |
+| Subred privada | 10.0.1.0/24 — salida por NAT, reservada para separar la capa de datos |
 | Security List | Entrada solo TCP 80 (usuarios) y TCP 22 (administración) |
-| Firewall de la VM | `iptables`: solo 22 y 80 |
-| Acceso a Grafana/Prometheus | Túnel SSH (no se publican a Internet) |
+| Alerta de presupuesto | Aviso por correo si el gasto supera un monto mínimo (protección ante cobros) |
 
-**Seguridad en capas:** Security List de la VCN → `iptables` de la VM → redes Docker `internal` → Nginx
+![VCN creada con sus gateways](img/oci-vcn-creada.png)
+
+![Subred pública y privada de la VCN](img/oci-subredes.png)
+
+![Regla de entrada para el puerto 80 en la Security List](img/oci-regla-puerto-80.png)
+
+![Alerta de presupuesto de la cuenta](img/oci-alerta-presupuesto.png)
+
+**Por qué no se creó la VM:**
+
+1. Al crear la instancia A1.Flex, OCI respondió **"Out of host capacity"** en todos los dominios de disponibilidad,
+   incluso con 1 OCPU / 6 GB. Es un problema conocido del nivel gratuito en regiones pequeñas.
+2. Se automatizaron los reintentos desde Cloud Shell (un intento cada 3 minutos con la CLI de OCI, ajustado
+   tras recibir errores `429 Too many requests`), sin conseguir capacidad.
+3. La solución habitual es pasar la cuenta a *Pay As You Go*, que exige una retención temporal de ~US$100
+   (~S/370) en la tarjeta; las tarjetas de débito del equipo fueron rechazadas. **Azure for Students** también
+   rechazó la verificación.
+
+![Forma VM.Standard.A1.Flex seleccionada (4 OCPU / 24 GB)](img/oci-unidad-a1-flex.png)
+
+![Reintentos automáticos desde Cloud Shell: "Out of host capacity"](img/oci-reintentos-capacidad.png)
+
+**Decisión:** la demostración se hace con el **entorno simulado** (mismos contenedores, redes aisladas,
+balanceador y monitoreo) publicado en Internet con HTTPS mediante un túnel (sección 2.7). La red de OCI
+quedó lista: si se libera capacidad, basta crear la VM y ejecutar `instalar.sh`.
+
+**Seguridad en capas prevista:** Security List de la VCN → `iptables` de la VM → redes Docker `internal` → Nginx
 (bloqueo de `/actuator`, *throttling*) → Spring Security. Una sola VM sigue siendo un punto único de falla a nivel
 de máquina; por eso la arquitectura de producción objetivo (GKE regional + Cloud SQL HA) reparte el sistema entre zonas.
+
+**Lección aprendida:** el nivel gratuito no garantiza capacidad; para un sistema real hay que considerar
+la disponibilidad del recurso en la región elegida y un medio de pago válido desde el inicio.
 
 ## 2.7 Publicación del entorno simulado con un túnel
 
@@ -399,7 +448,10 @@ Usuario ──HTTPS──► red de Cloudflare ──túnel saliente──► co
 * Nginx acepta la IP real del cliente (`CF-Connecting-IP`) y el esquema HTTPS **solo** desde la IP fija del
   túnel; desde cualquier otra IP esas cabeceras se ignoran (verificado: no se pueden falsificar para evadir
   el *rate limiting*).
-* La URL es temporal; para producción se usaría un dominio propio y el balanceador del proveedor cloud.
+* La URL es temporal y depende de que la PC esté encendida; para producción se usaría un dominio propio y el
+  balanceador del proveedor cloud.
+* Desde esta URL pública se probó el flujo completo: inicio de sesión, venta con comprobante por correo real
+  (Brevo) y el asistente.
 
 ---
 
@@ -524,8 +576,26 @@ Con **Brevo** el sistema consulta, para cada `messageId`, los eventos `delivered
 (rebote definitivo) aunque el envío se haya aceptado. Pantalla: **Administración → Notificaciones**.
 Alertas en Prometheus: `CorreosConProblemas` y `BandejaDeSalidaAcumulada`.
 
-**Seguridad y datos personales:** la API key de Brevo tiene permisos restringidos (solo correos transaccionales)
-y se guarda como secreto (`.env` / Secret de Kubernetes); en los logs el correo se oculta (`ma***@gmail.com`).
+**Prueba con correo real (Brevo, desde la URL pública del túnel):**
+
+| Situación | Qué mostró la línea de tiempo | Acción |
+|---|---|---|
+| Primer envío | **ERROR 401** de Brevo con el motivo ("IP no autorizada") y reintento programado | Se autorizó la IP pública en Brevo (*Authorized IPs*) |
+| Reintento automático | **ENVIADO → ENTREGADO**: el correo llegó a la **bandeja principal** de Gmail | — |
+| Comprobante | "Atendido por" muestra el **nombre del cajero** que registró la venta (leído de la BD), no el del administrador | Se creó un usuario cajero y se verificó |
+
+El error 401 es un ejemplo de por qué la trazabilidad importa: sin la línea de tiempo, la venta habría
+quedado registrada y el cliente sin comprobante, sin que nadie supiera por qué.
+
+![Línea de tiempo de un comprobante en Administración → Notificaciones](img/notificaciones-linea-tiempo.png)
+
+![Comprobante recibido en Gmail, enviado por Brevo](img/correo-brevo-gmail.png)
+
+**Seguridad y datos personales:** la API key de Brevo tiene permisos restringidos (solo correos transaccionales),
+solo funciona desde IPs autorizadas y se guarda como secreto (`.env` / Secret de Kubernetes), nunca en el
+repositorio; en los logs el correo se oculta (`ma***@gmail.com`). La consulta de compras por DNI del asistente
+solo está disponible para el rol `ADMIN`, muestra el DNI enmascarado (`700***01`) y no revela teléfono,
+dirección ni correo del cliente.
 
 ## 3.5 Diagramas de arquitectura
 
@@ -544,6 +614,8 @@ flowchart TB
     C[Controllers MVC + Thymeleaf] --> S[Services: ventas, inventario, reportes, usuarios]
     S --> REPO[Repositorios JPA]
     S --> IA[AsistenteIAService<br/>Circuit Breaker + failover]
+    S --> OUT[Bandeja de salida<br/>notificaciones]
+    TR[TrabajadorCorreos<br/>reserva atómica + reintentos] --> OUT
     SEC[Spring Security<br/>+ Spring Session JDBC]
     ACT[Actuator: health + métricas]
   end
@@ -563,6 +635,8 @@ flowchart TB
   SQL -. replicación .-> REP
   SQL -. respaldos .-> GCS
   IA -->|HTTPS por NAT| EXT[(Groq / Gemini)]
+  OUT --> SQL
+  TR -->|HTTPS por NAT| MAIL[(Brevo / Mailpit)]
   PROM -. scrape .-> ACT
 ```
 
@@ -611,7 +685,7 @@ flowchart TB
 
 ### Arquitectura física del entorno simulado (Docker Compose)
 
-Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas en una sola máquina
+Ver el diagrama de la sección 2.3: 15 contenedores (16 con el túnel; app con 2 réplicas) en 6 redes Docker aisladas en una sola máquina
 (PC del equipo, Codespaces o una VM de Compute Engine).
 
 ---
@@ -630,7 +704,9 @@ Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas e
 | `monitoreo/` | Prometheus (scrape + alertas), Grafana (datasources + tablero), Alloy |
 | `scripts/` | Demo de failover, prueba de carga, autoescalador, respaldo, restauración, promoción |
 | `.github/workflows/ci-cd.yml` | Pruebas, validación de IaC y publicación de la imagen |
-| `src/` | Código de la aplicación (80 pruebas automáticas) |
+| `src/main/java/.../services/correo/` | Bandeja de salida, trabajador y proveedores de correo (Brevo, SMTP) |
+| `docker-compose.admin.yml` | Acceso temporal de administración a MySQL (`127.0.0.1:3307/3308`) |
+| `src/` | Código de la aplicación (81 pruebas automáticas) |
 
 # Conclusiones
 
@@ -642,3 +718,7 @@ Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas e
    simulado con Docker Compose permite demostrar los mismos conceptos sin costo.
 5. Retirar los módulos fuera de alcance (IoT, automatizaciones, AR/VR) redujo dependencias externas y
    enfocó el proyecto en los objetivos del curso.
+6. La bandeja de salida asíncrona con reintentos y trazabilidad hizo que un fallo real del proveedor de correo
+   (401 de Brevo) no afectara las ventas y quedara diagnosticado en la línea de tiempo.
+7. El nivel gratuito de la nube no garantiza capacidad (Oracle) ni acepta cualquier medio de pago (Oracle, Azure);
+   el entorno simulado con túnel HTTPS permitió demostrar la arquitectura completa sin costo.
