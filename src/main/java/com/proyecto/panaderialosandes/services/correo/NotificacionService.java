@@ -2,7 +2,6 @@ package com.proyecto.panaderialosandes.services.correo;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -430,7 +429,7 @@ public class NotificacionService {
                         .append("</tr>");
             }
             String fecha = venta.getFecha() == null ? HoraLocal.ahora().format(FORMATO_FECHA)
-                    : venta.getFecha().toInstant().atZone(ZoneId.systemDefault()).withZoneSameInstant(HoraLocal.ZONA)
+                    : java.time.Instant.ofEpochMilli(venta.getFecha().getTime()).atZone(HoraLocal.ZONA)
                             .format(FORMATO_FECHA);
             String cliente = venta.getCliente_id() == null ? "" : e(venta.getCliente_id().getNombre());
             String vendedor = venta.getUsuario_id() == null ? "" : e(venta.getUsuario_id().getNombre());

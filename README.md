@@ -125,7 +125,7 @@ terraform init && terraform plan        # VPC, subredes, firewall, NAT, GKE, Clo
 ## Desarrollo y pruebas
 
 ```bash
-./mvnw test          # 76 pruebas con H2 en memoria (no requiere MySQL)
+./mvnw test          # 80 pruebas con H2 en memoria (no requiere MySQL)
 ```
 
 Incluyen sondas de salud, métricas de Prometheus, Circuit Breaker y failover del asistente de IA, seguridad por roles y reportes.

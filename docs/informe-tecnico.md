@@ -630,7 +630,7 @@ Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas e
 | `monitoreo/` | Prometheus (scrape + alertas), Grafana (datasources + tablero), Alloy |
 | `scripts/` | Demo de failover, prueba de carga, autoescalador, respaldo, restauración, promoción |
 | `.github/workflows/ci-cd.yml` | Pruebas, validación de IaC y publicación de la imagen |
-| `src/` | Código de la aplicación (76 pruebas automáticas) |
+| `src/` | Código de la aplicación (80 pruebas automáticas) |
 
 # Conclusiones
 

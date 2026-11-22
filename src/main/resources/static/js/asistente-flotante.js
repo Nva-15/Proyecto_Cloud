@@ -6,7 +6,7 @@
 (function () {
     const CLAVE = 'pandito-conversacion';
     const BIENVENIDA = '¡Hola! Soy Pandito 🥐. Pregúntame por las ventas o el inventario.';
-    const NOMBRES_HERRAMIENTAS = { consultar_ventas: 'ventas', consultar_inventario: 'inventario' };
+    const NOMBRES_HERRAMIENTAS = { consultar_ventas: 'ventas', consultar_inventario: 'inventario', consultar_cliente: 'clientes' };
     const TEXTO_MODO = {
         PLAN_PRODUCCION: 'Prepara el plan de producción de mañana',
         PROMOCION: 'Crea la promoción del día para redes'

@@ -37,6 +37,7 @@ Al terminar la demo, volver al estado inicial: `docker compose down -v && docker
 * **¿Qué pasa si se cae el balanceador?** En el entorno simulado es un punto único (se reinicia solo). En GCP el balanceador HTTP(S) es un servicio global administrado sin instancia única.
 * **¿Por qué la sesión en MySQL y no *sticky sessions*?** Con *sticky sessions*, si cae la réplica el usuario pierde la sesión. Externalizarla hace a las réplicas intercambiables.
 * **¿Cuál es el RPO/RTO?** Ver la tabla del DRP en el informe (sección 3.3).
+* **¿El asistente puede ver datos de un cliente?** Solo el ADMIN, y solo por DNI exacto (herramienta `consultar_cliente`, de solo lectura). Devuelve compras, montos y estado del comprobante, con el DNI parcialmente oculto y sin teléfono, dirección ni correo. Al vendedor la herramienta ni siquiera se le ofrece al modelo, y además se vuelve a validar el rol al ejecutarla (defensa en profundidad).
 * **¿Qué pasa si el correo del cliente no existe?** Con Brevo el envío se acepta, pero luego llega el evento *hardBounce* y el comprobante pasa a **Rebotado** con el motivo; en Notificaciones se corrige el correo y se reenvía.
 * **¿Por qué no se duplican los correos con varias réplicas?** Cada correo se reserva con un `UPDATE` condicional: solo una réplica cambia la fila a ENVIANDO; además hay una clave de idempotencia única por venta.
 * **¿Diferencia entre liveness y readiness?** Liveness: ¿hay que reiniciar el contenedor? Readiness: ¿puede recibir tráfico ahora (incluye la BD)?
