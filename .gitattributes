@@ -1,2 +1,18 @@
+# Por defecto Git decide; los archivos que se ejecutan o se montan en contenedores Linux
+# deben conservar finales de linea LF aunque el repo se clone en Windows.
+* text=auto
 /mvnw text eol=lf
+*.sh text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.alloy text eol=lf
+*.js text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+.env.example text eol=lf
 *.cmd text eol=crlf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.glb binary
