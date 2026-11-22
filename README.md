@@ -31,7 +31,7 @@ equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resi
 
 | Capa | Tecnología |
 |---|---|
-| Aplicación | Java 21, Spring Boot 3.5 (Web, JPA, Security, **Actuator**, **Spring Session JDBC**), Thymeleaf |
+| Aplicación | Java 21, Spring Boot 4.1 (Web, JPA, Security, **Actuator**, **Spring Session JDBC**), Thymeleaf |
 | Resiliencia | **Resilience4j** (Circuit Breaker + failover de proveedores de IA), bloqueo distribuido, apagado ordenado |
 | Contenedores | Docker multi-etapa (JRE Alpine, usuario no root, capas, HEALTHCHECK) |
 | Orquestación | **Docker Compose** (entorno simulado) y **Kubernetes** (Deployment, Service, HPA, PDB, Ingress, NetworkPolicy, CronJob) |
@@ -107,7 +107,7 @@ terraform init && terraform plan        # VPC, subredes, firewall, NAT, GKE, Clo
 ## Desarrollo y pruebas
 
 ```bash
-./mvnw test          # 33 pruebas con H2 en memoria (no requiere MySQL)
+./mvnw test          # 60 pruebas con H2 en memoria (no requiere MySQL)
 ```
 
 Incluyen sondas de salud, métricas de Prometheus, Circuit Breaker y failover del asistente de IA, seguridad por roles y reportes.

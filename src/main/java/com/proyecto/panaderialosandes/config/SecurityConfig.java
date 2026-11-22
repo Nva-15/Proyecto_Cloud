@@ -22,7 +22,7 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/principal","/login", "/css/**", "/js/**", "/imagenes/**").permitAll()
+                .requestMatchers("/", "/principal", "/login", "/css/**", "/js/**", "/imagenes/**").permitAll()
                 // health checks del balanceador/Kubernetes y metricas para Prometheus. El balanceador publico
                 // NO enruta /actuator: solo se alcanza desde la red privada de monitoreo
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()

@@ -50,35 +50,6 @@
     </div>
   </header>
 
-  <!-- Asistente IA flotante (disponible en todas las pantallas; se oculta en la pantalla completa del asistente) -->
-  <link rel="stylesheet" th:href="@{/css/asistente-flotante.css}">
-  <div id="asistenteFlotante" hidden>
-    <div class="af-panel" role="dialog" aria-label="Asistente IA">
-      <div class="af-cabecera">
-        <i class="fas fa-robot fa-lg"></i>
-        <div class="af-titulo"><strong>Asistente Los Andes</strong><small>Ventas e inventario con datos reales</small></div>
-        <button type="button" class="af-limpiar" title="Nueva conversación"><i class="fas fa-rotate-left"></i></button>
-        <a th:href="@{/principal/asistente}" title="Abrir en pantalla completa"><i class="fas fa-up-right-from-square"></i></a>
-        <button type="button" class="af-cerrar" title="Cerrar"><i class="fas fa-xmark"></i></button>
-      </div>
-      <div class="af-acciones">
-        <button type="button" data-texto="¿Cuánto vendimos hoy y qué producto se vendió más?">¿Cuánto vendimos hoy?</button>
-        <button type="button" data-texto="¿Qué productos tienen stock bajo o están agotados?">Stock bajo</button>
-        <button type="button" data-modo="PLAN_PRODUCCION">Plan de producción</button>
-        <button type="button" data-modo="PROMOCION">Promoción del día</button>
-      </div>
-      <div class="af-chat"></div>
-      <form class="af-form" autocomplete="off">
-        <input type="text" maxlength="500" placeholder="Escribe tu pregunta..." aria-label="Pregunta para el asistente">
-        <button type="submit" title="Enviar"><i class="fas fa-paper-plane"></i></button>
-      </form>
-    </div>
-    <button type="button" class="af-boton" title="Asistente IA" aria-label="Abrir asistente IA">
-      <i class="fas fa-robot"></i><span class="af-punto"></span>
-    </button>
-  </div>
-  <script th:src="@{/js/asistente-flotante.js}" defer></script>
-
   <script>
     (function () {
       // opcion activa del menu y ruta de navegacion segun la pagina actual
@@ -107,4 +78,5 @@
       document.querySelector('.botonCerrar').addEventListener('click', function () { try { localStorage.removeItem('usuario'); } catch (e) { } });
     })();
   </script>
+  <div th:replace="~{componentes/asistente-flotante :: widget}"></div>
 </div>

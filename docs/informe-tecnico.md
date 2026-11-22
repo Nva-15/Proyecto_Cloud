@@ -32,7 +32,7 @@ y obtener reportes de ventas e inventario para decidir cuánto producir cada dí
 | Usuarios y seguridad | Roles `ADMIN` / `VENDEDOR`, contraseñas BCrypt, Spring Security |
 | Asistente IA | Chat sobre ventas e inventario con datos reales (Groq o Gemini, *function calling*) |
 
-**Arquitectura inicial (diagnóstico).** Monolito en capas con Spring Boot 3.5 / Java 21:
+**Arquitectura inicial (diagnóstico).** Monolito en capas con Spring Boot 4.1 / Java 21:
 `controllers → services → repositorios (Spring Data JPA) → MySQL`, vistas Thymeleaf + Bootstrap.
 Estaba desplegado como **una sola instancia** en Render (PaaS, plan gratuito) con MySQL en Aiven.
 
@@ -596,7 +596,7 @@ Ver el diagrama de la sección 2.3: 13 contenedores en 6 redes Docker aisladas e
 | `monitoreo/` | Prometheus (scrape + alertas), Grafana (datasources + tablero), Alloy |
 | `scripts/` | Demo de failover, prueba de carga, autoescalador, respaldo, restauración, promoción |
 | `.github/workflows/ci-cd.yml` | Pruebas, validación de IaC y publicación de la imagen |
-| `src/` | Código de la aplicación (33 pruebas automáticas) |
+| `src/` | Código de la aplicación (60 pruebas automáticas) |
 
 # Conclusiones
 

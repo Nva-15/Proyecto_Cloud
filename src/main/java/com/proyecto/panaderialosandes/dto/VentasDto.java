@@ -2,7 +2,6 @@ package com.proyecto.panaderialosandes.dto;
 
 import java.util.List;
 
-import com.proyecto.panaderialosandes.models.Clientes;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -12,7 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VentasDto {
 
-    private Clientes cliente_id;
+    private ReferenciaIdDto cliente_id;
+    private ClienteDto cliente;
     private List<DetalleVentaDto> detalles;
     private double total;
 }

@@ -1,21 +1,27 @@
 package com.proyecto.panaderialosandes.controllers;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Date;
+import java.util.Map;
 import java.util.List;
+import java.util.TreeMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.proyecto.panaderialosandes.dto.ClienteDto;
+import com.proyecto.panaderialosandes.dto.DetalleVentaDto;
 import com.proyecto.panaderialosandes.dto.VentasDto;
 import com.proyecto.panaderialosandes.dto.VentasExportDto;
 import com.proyecto.panaderialosandes.models.Clientes;
@@ -29,8 +35,6 @@ import com.proyecto.panaderialosandes.services.DetalleVentaService;
 import com.proyecto.panaderialosandes.services.ProductoService;
 import com.proyecto.panaderialosandes.services.VentasServices;
 
-import jakarta.servlet.http.HttpSession;
-
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
@@ -39,17 +43,18 @@ public class VentasController {
 
     private final Logger logger = LoggerFactory.getLogger(VentasController.class);
 
-    @Autowired
-    private ClienteService clienteService;
+    private final ClienteService clienteService;
+    private final ProductoService productoService;
+    private final VentasServices ventasServices;
+    private final DetalleVentaService detalleVentaService;
 
-    @Autowired
-    private ProductoService productoService;
-
-    @Autowired
-    private VentasServices ventasServices;
-
-    @Autowired
-    private DetalleVentaService detalleVentaService;
+    public VentasController(ClienteService clienteService, ProductoService productoService,
+            VentasServices ventasServices, DetalleVentaService detalleVentaService) {
+        this.clienteService = clienteService;
+        this.productoService = productoService;
+        this.ventasServices = ventasServices;
+        this.detalleVentaService = detalleVentaService;
+    }
 
     @GetMapping("/datosventas")
     @ResponseBody
@@ -67,76 +72,133 @@ public class VentasController {
     @PostMapping("/guardar_cliente")
     @ResponseBody
     public ResponseEntity<Clientes> buscarCliente(@RequestBody ClienteDto clienteDto) {
-
-        Clientes cliente = new Clientes();
-
-        cliente.setDni(clienteDto.getDni());
-        cliente.setNombre(clienteDto.getNombre());
-        cliente.setTelefono(clienteDto.getTelefono());
-        cliente.setCorreo(clienteDto.getCorreo());
-        cliente.setDireccion(clienteDto.getDireccion());
-
-        Clientes clienteGuardado = clienteService.guardarCliente(cliente);
-
-        return ResponseEntity.ok(clienteGuardado);
+        validarDatosCliente(clienteDto);
+        return ResponseEntity.ok(guardarOActualizarCliente(clienteDto));
     }
 
     @PostMapping
     @ResponseBody
-    public ResponseEntity<Ventas> postMethodName(@RequestBody VentasDto ventaDto,  HttpSession session, @AuthenticationPrincipal Usuarios userAtenticado) {
-
-        if(userAtenticado==null){
-            // Si el usuario está autenticado, podemos continuar
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(null); // Redirigir a la página de inicio de sesión
+    @Transactional
+    public ResponseEntity<Ventas> registrarVenta(@RequestBody VentasDto ventaDto,
+            @AuthenticationPrincipal Usuarios userAtenticado) {
+        if (userAtenticado == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        logger.info("Datos recibidos: {}", ventaDto);
+        if (ventaDto == null || ventaDto.getDetalles() == null || ventaDto.getDetalles().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La venta debe incluir al menos un producto");
+        }
 
-        //obtener el cliente
-        Clientes cliente = clienteService.buscarPorId(ventaDto.getCliente_id().getId());
-        logger.info("Cliente encontrado: {}", cliente);
+        Map<Integer, Integer> cantidadesPorProducto = new TreeMap<>();
+        for (DetalleVentaDto detalle : ventaDto.getDetalles()) {
+            if (detalle == null || detalle.getProducto_id() == null || detalle.getProducto_id().getId() <= 0
+                    || detalle.getCantidad() <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto y cantidad deben ser válidos");
+            }
+            int productoId = detalle.getProducto_id().getId();
+            int cantidadActual = cantidadesPorProducto.getOrDefault(productoId, 0);
+            if (cantidadActual > Integer.MAX_VALUE - detalle.getCantidad()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cantidad solicitada no es válida");
+            }
+            cantidadesPorProducto.put(productoId, cantidadActual + detalle.getCantidad());
+        }
 
-        //obtener al usuario
-        
-        
+        Map<Productos, Integer> productosVendidos = new java.util.LinkedHashMap<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map.Entry<Integer, Integer> item : cantidadesPorProducto.entrySet()) {
+            Productos producto = productoService.obtenerProductoParaVenta(item.getKey())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
+            int cantidad = item.getValue();
+            if ("inactivo".equalsIgnoreCase(producto.getEstado())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El producto " + producto.getNombre() + " está inactivo");
+            }
+            if (producto.getCantidad() < cantidad) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Stock insuficiente para " + producto.getNombre() + ". Disponible: " + producto.getCantidad());
+            }
+            if (!Double.isFinite(producto.getPrecio()) || producto.getPrecio() < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El precio de " + producto.getNombre() + " no es válido");
+            }
 
-        //obtenemos la fecha actual
-        Date fechaActual = new Date();
+            BigDecimal precio = BigDecimal.valueOf(producto.getPrecio()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal subtotal = precio.multiply(BigDecimal.valueOf(cantidad));
+            total = total.add(subtotal);
+            productosVendidos.put(producto, cantidad);
+        }
 
-        //obtenemos el total de la venta
-        double totalVenta = ventaDto.getTotal();
+        Clientes cliente = resolverCliente(ventaDto);
+        Ventas venta = new Ventas();
+        venta.setCliente_id(cliente);
+        venta.setUsuario_id(userAtenticado);
+        venta.setFecha(new Date());
+        venta.setTotal(total.setScale(2, RoundingMode.HALF_UP).doubleValue());
+        Ventas ventaGuardada = ventasServices.guardarVenta(venta);
 
-        //cramos la venta
-        Ventas ventas = new Ventas();
-        ventas.setCliente_id(cliente);
-        ventas.setUsuario_id(userAtenticado);
-        ventas.setTotal(totalVenta);
-        ventas.setFecha(fechaActual);
-
-        //guardamos la venta
-        Ventas ventaGuardada = ventasServices.guardarVenta(ventas);
-        logger.info("Ventas exitosa");
-        
-
-        ventaDto.getDetalles().stream().forEach(det -> {
-            
-            //creamos la variable detalle ventas
-            DetalleVentas detalles = new DetalleVentas();
-            //obtenemos el producto
-            Productos producto = productoService.obtenerProductoPorId(det.getProducto_id().getId()).orElseThrow(()-> new RuntimeException("Producto no encontrado"));
-            producto.setCantidad(producto.getCantidad() - det.getCantidad());
+        for (Map.Entry<Productos, Integer> item : productosVendidos.entrySet()) {
+            Productos producto = item.getKey();
+            int cantidad = item.getValue();
+            BigDecimal precio = BigDecimal.valueOf(producto.getPrecio()).setScale(2, RoundingMode.HALF_UP);
+            producto.setCantidad(producto.getCantidad() - cantidad);
             productoService.guardarProducto(producto);
-            detalles.setCantidad(det.getCantidad());
-            detalles.setSubtotal(det.getSubtotal());
-            detalles.setProducto_id(producto);
-            detalles.setVenta_id(ventaGuardada);
 
-            DetalleVentas DetalleGuardado = detalleVentaService.guardar(detalles);
-            logger.info("Detalle guardado: {}", DetalleGuardado);
+            DetalleVentas detalle = new DetalleVentas();
+            detalle.setCantidad(cantidad);
+            detalle.setSubtotal(precio.multiply(BigDecimal.valueOf(cantidad)).doubleValue());
+            detalle.setProducto_id(producto);
+            detalle.setVenta_id(ventaGuardada);
+            detalleVentaService.guardar(detalle);
+        }
 
-        });
+        logger.info("Venta {} registrada por {} con total {}", ventaGuardada.getId(),
+                userAtenticado.getUsername(), ventaGuardada.getTotal());
+        return ResponseEntity.ok(ventaGuardada);
+    }
 
-        return ResponseEntity.ok(ventas);
+    private Clientes resolverCliente(VentasDto ventaDto) {
+        if (ventaDto.getCliente_id() != null && ventaDto.getCliente_id().getId() > 0) {
+            Clientes cliente = clienteService.buscarPorId(ventaDto.getCliente_id().getId());
+            if (cliente == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no encontrado");
+            }
+            return cliente;
+        }
+
+        validarDatosCliente(ventaDto.getCliente());
+        Clientes cliente = clienteService.buscarClientePorDni(ventaDto.getCliente().getDni());
+        if (cliente == null) {
+            cliente = new Clientes();
+        }
+        cliente.setDni(ventaDto.getCliente().getDni().trim());
+        cliente.setNombre(ventaDto.getCliente().getNombre().trim());
+        cliente.setTelefono(ventaDto.getCliente().getTelefono().trim());
+        cliente.setCorreo(ventaDto.getCliente().getCorreo().trim());
+        cliente.setDireccion(ventaDto.getCliente().getDireccion().trim());
+        return clienteService.guardarCliente(cliente);
+    }
+
+    private Clientes guardarOActualizarCliente(ClienteDto datos) {
+        Clientes cliente = clienteService.buscarClientePorDni(datos.getDni().trim());
+        if (cliente == null) {
+            cliente = new Clientes();
+        }
+        cliente.setDni(datos.getDni().trim());
+        cliente.setNombre(datos.getNombre().trim());
+        cliente.setTelefono(datos.getTelefono().trim());
+        cliente.setCorreo(datos.getCorreo().trim());
+        cliente.setDireccion(datos.getDireccion().trim());
+        return clienteService.guardarCliente(cliente);
+    }
+
+    private void validarDatosCliente(ClienteDto cliente) {
+        if (cliente == null || cliente.getDni() == null || !cliente.getDni().trim().matches("\\d{8}")
+                || cliente.getNombre() == null || cliente.getNombre().isBlank()
+                || cliente.getTelefono() == null || !cliente.getTelefono().trim().matches("\\d{9}")
+                || cliente.getCorreo() == null || !cliente.getCorreo().trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+                || cliente.getDireccion() == null || cliente.getDireccion().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los datos del cliente no son válidos");
+        }
     }
 
 }

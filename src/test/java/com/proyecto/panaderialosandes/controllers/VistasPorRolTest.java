@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.proyecto.panaderialosandes.models.Usuarios;
@@ -40,6 +40,8 @@ class VistasPorRolTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ventas de hoy")))
                 .andExpect(content().string(containsString("Ventas de los últimos 7 días")))
+                .andExpect(content().string(containsString("hora de Perú")))
+                .andExpect(content().string(containsString("Productos vendidos hoy")))
                 .andExpect(content().string(containsString("/principal/listar_usuarios")))
                 .andExpect(content().string(containsString("Instancia que atiende")))
                 .andExpect(content().string(containsString("id=\"asistenteFlotante\"")))
@@ -54,6 +56,8 @@ class VistasPorRolTest {
         mockMvc.perform(get("/principal/inicio").with(user(usuario("vende", "vendedor"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Unidades vendidas hoy")))
+                .andExpect(content().string(containsString("Productos vendidos hoy")))
+                .andExpect(content().string(containsString("hora de Perú")))
                 .andExpect(content().string(containsString("/principal/venta")))
                 .andExpect(content().string(not(containsString("Ventas de hoy"))))
                 .andExpect(content().string(not(containsString("/principal/listar_usuarios"))))

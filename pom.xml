@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.3</version>
+		<version>4.1.2</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.proyecto</groupId>
@@ -43,6 +43,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jackson</artifactId>
+		</dependency>
 
 		<!-- ===== Cloud: observabilidad, sesiones compartidas y resiliencia ===== -->
 		<!-- health checks (liveness/readiness) y metricas para el balanceador, Docker y Kubernetes -->
@@ -57,9 +61,10 @@
 			<scope>runtime</scope>
 		</dependency>
 		<!-- la sesion HTTP se guarda en la base de datos: cualquier replica puede atender a cualquier usuario -->
+		<!-- Spring Boot 4: la autoconfiguracion de Spring Session JDBC esta en su propio modulo -->
 		<dependency>
-			<groupId>org.springframework.session</groupId>
-			<artifactId>spring-session-jdbc</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-session-jdbc</artifactId>
 		</dependency>
 		<!-- patron Circuit Breaker para las llamadas al proveedor externo de IA -->
 		<dependency>
@@ -80,6 +85,17 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- pruebas de las metricas de Prometheus (Spring Boot 4: @AutoConfigureMetrics) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-micrometer-metrics-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- Pruebas: seguridad simulada y base de datos en memoria (no necesita MySQL) -->
