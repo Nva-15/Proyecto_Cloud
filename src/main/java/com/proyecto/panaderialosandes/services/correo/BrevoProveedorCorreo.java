@@ -98,7 +98,8 @@ public class BrevoProveedorCorreo implements ProveedorCorreo {
         String detalle = "Brevo HTTP " + codigo + ": " + recortar(cuerpo);
         return switch (codigo) {
             case 400 -> ResultadoEnvio.rechazado(detalle);
-            case 401, 403 -> ResultadoEnvio.errorTemporal(detalle + " (revisar BREVO_API_KEY y sus permisos)");
+            case 401, 403 -> ResultadoEnvio.errorTemporal(detalle
+                    + " (revisar BREVO_API_KEY, su permiso 'Emails transaccionales' y en Brevo > Seguridad las IP autorizadas)");
             case 402 -> ResultadoEnvio.errorTemporal(detalle + " (sin creditos de envio en Brevo)");
             default -> ResultadoEnvio.errorTemporal(detalle);
         };
