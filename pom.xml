@@ -12,7 +12,7 @@
 	<artifactId>panaderialosandes</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>panaderialosandes</name>
-	<description>Sistema de gestion de ventas e inventario - Panaderia Pasteleria Los Andes</description>
+	<description>Sistema de gestion de ventas e inventario - Panaderia Pasteleria Los Andes (arquitectura cloud)</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -28,6 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<resilience4j.version>2.3.0</resilience4j.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -43,11 +44,33 @@
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
 
+		<!-- ===== Cloud: observabilidad, sesiones compartidas y resiliencia ===== -->
+		<!-- health checks (liveness/readiness) y metricas para el balanceador, Docker y Kubernetes -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-devtools</artifactId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- expone las metricas en formato Prometheus (base de datos de series temporales) -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
 			<scope>runtime</scope>
-			<optional>true</optional>
+		</dependency>
+		<!-- la sesion HTTP se guarda en la base de datos: cualquier replica puede atender a cualquier usuario -->
+		<dependency>
+			<groupId>org.springframework.session</groupId>
+			<artifactId>spring-session-jdbc</artifactId>
+		</dependency>
+		<!-- patron Circuit Breaker para las llamadas al proveedor externo de IA -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-micrometer</artifactId>
+			<version>${resilience4j.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>com.mysql</groupId>
@@ -111,18 +134,6 @@
 			<groupId>com.itextpdf</groupId>
 			<artifactId>itextpdf</artifactId>
 			<version>5.5.13.2</version>
-		</dependency>
-		<!-- Generacion de codigos QR para el catalogo de Realidad Aumentada -->
-		<dependency>
-			<groupId>com.google.zxing</groupId>
-			<artifactId>javase</artifactId>
-			<version>3.5.3</version>
-		</dependency>
-		<!-- Cliente MQTT para recibir los datos del ESP32 (IoT) -->
-		<dependency>
-			<groupId>org.eclipse.paho</groupId>
-			<artifactId>org.eclipse.paho.client.mqttv3</artifactId>
-			<version>1.2.5</version>
 		</dependency>
 		<!-- SDK oficial de Google para el asistente de IA (Gemini, plan gratuito) -->
 		<dependency>

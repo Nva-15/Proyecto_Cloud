@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 // banco de prompts del asistente. Cada modo aplica una tecnica de Prompt Engineering distinta
-// (ver docs/avance2/banco_prompts.md para la explicacion y las pruebas de cada uno).
+// (zero-shot, few-shot y one-shot).
 public final class PromptsAsistente {
 
     private PromptsAsistente() {
@@ -18,8 +18,7 @@ public final class PromptsAsistente {
 
     private static final String CONTEXTO_BASE = """
             Eres "Asistente Los Andes", el asistente del sistema de gestion de la Panaderia Pasteleria Los Andes (Peru).
-            Ayudas al dueno y a los vendedores a entender sus ventas, su inventario y el estado de los equipos
-            (sensores IoT de la vitrina, la bandeja de pan, la puerta del almacen y el contador de clientes) para tomar decisiones.
+            Ayudas al dueno y a los vendedores a entender sus ventas y su inventario para tomar decisiones.
 
             Reglas:
             - Responde siempre en espanol, de forma breve y clara, en un tono cercano y profesional.

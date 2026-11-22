@@ -11,8 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const nombresHerramientas = {
         consultar_ventas: 'ventas',
-        consultar_inventario: 'inventario',
-        consultar_sensores: 'sensores'
+        consultar_inventario: 'inventario'
     };
 
     formChat.addEventListener('submit', function (e) {

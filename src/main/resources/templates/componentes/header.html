@@ -20,15 +20,10 @@
 
     <div class="grupo">Inteligencia</div>
     <a class="enlace" th:href="@{/principal/asistente}" data-rutas="/principal/asistente" data-grupo="Inteligencia"><i class="fas fa-robot"></i>Asistente IA</a>
-    <a class="enlace" th:href="@{/principal/iot}" data-rutas="/principal/iot" data-grupo="Inteligencia"><i class="fas fa-microchip"></i>Monitoreo IoT<span id="contadorAlertasIot" class="contador" hidden></span></a>
-    <a class="enlace" th:href="@{/principal/recorrido-vr}" data-rutas="/principal/recorrido-vr" data-grupo="Inteligencia"><i class="fas fa-vr-cardboard"></i>Recorrido VR</a>
-    <a class="enlace" th:href="@{/catalogo}" target="_blank" data-grupo="Inteligencia"><i class="fas fa-cube"></i>Catálogo AR</a>
 
     <th:block sec:authorize="hasRole('ADMIN')">
       <div class="grupo">Administración</div>
       <a class="enlace" th:href="@{/principal/listar_usuarios}" data-rutas="/principal/listar_usuarios /login/nuevo /login/guardar" data-grupo="Administración"><i class="fas fa-users"></i>Usuarios</a>
-      <a class="enlace" th:href="@{/principal/automatizaciones}" data-rutas="/principal/automatizaciones" data-grupo="Administración"><i class="fas fa-gears"></i>Automatizaciones</a>
-      <a class="enlace" th:href="@{/catalogo/qr}" target="_blank" data-grupo="Administración"><i class="fas fa-qrcode"></i>QR para la vitrina</a>
     </th:block>
 
     <div class="pie">
@@ -81,13 +76,6 @@
       document.getElementById('veloMenu').addEventListener('click', function () { document.body.classList.remove('menu-abierto'); });
       // al cerrar sesion se borra el usuario guardado en el navegador
       document.querySelector('.botonCerrar').addEventListener('click', function () { try { localStorage.removeItem('usuario'); } catch (e) { } });
-      // cantidad de alertas IoT pendientes junto a "Monitoreo IoT"
-      fetch('/api/iot/pendientes').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-        if (d && d.pendientes > 0) {
-          var c = document.getElementById('contadorAlertasIot');
-          c.textContent = d.pendientes; c.hidden = false;
-        }
-      }).catch(function () { });
     })();
   </script>
 </div>
