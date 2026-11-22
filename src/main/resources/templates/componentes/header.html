@@ -33,11 +33,14 @@
       <a class="enlace botonCerrar" th:href="@{/logout}"><i class="fas fa-right-from-bracket"></i>Cerrar sesión</a>
     </div>
   </aside>
+  <button type="button" class="alternar-menu" id="alternarMenu" aria-label="Contraer menú">
+    <i class="fas fa-angles-left"></i>
+  </button>
   <div class="velo-menu" id="veloMenu"></div>
 
   <header class="barra-superior">
     <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn btn-suave btn-icono boton-menu" id="botonMenu" aria-label="Contraer o expandir el menú" title="Contraer o expandir el menú"><i class="fas fa-bars"></i></button>
+      <button type="button" class="btn btn-suave btn-icono boton-menu" id="botonMenu" aria-label="Abrir menú" title="Abrir menú"><i class="fas fa-bars"></i></button>
       <div class="miga" id="miga">Panadería Los Andes</div>
     </div>
     <div class="usuario">
@@ -71,12 +74,11 @@
       // las iniciales del usuario en el avatar
       var avatar = document.querySelector('.usuario .avatar');
       avatar.textContent = (avatar.textContent || 'U').trim().substring(0, 2);
-      // tooltips: con el menu contraido solo se ven los iconos
-      document.querySelectorAll('#menuLateral a.enlace').forEach(function (a) { a.title = a.textContent.trim(); });
+      // nombre de cada opcion para el globo del menu contraido (y para lectores de pantalla)
+      document.querySelectorAll('#menuLateral a.enlace').forEach(function (a) { a.setAttribute('aria-label', a.textContent.trim()); });
       // menu contraible: en computadora se contrae a una barra de iconos (la preferencia se recuerda);
       // en las pantallas de trabajo con tablas anchas (venta, reportes, inventario) se contrae solo.
       // En celulares el boton abre y cierra el menu como panel lateral.
-      var movil = window.matchMedia('(max-width: 991.98px)');
       // las opciones del menu marcadas con data-contraer son pantallas anchas (venta, reportes, inventario)
       var paginaAncha = !!(mejor && mejor.hasAttribute('data-contraer'));
       var preferencia = null;
@@ -84,12 +86,41 @@
       document.body.classList.add('sin-transicion');
       if (paginaAncha || preferencia === '1') document.body.classList.add('menu-contraido');
       setTimeout(function () { document.body.classList.remove('sin-transicion'); }, 50);
-      document.getElementById('botonMenu').addEventListener('click', function () {
-        if (movil.matches) { document.body.classList.toggle('menu-abierto'); return; }
+      // computadora: la flecha del borde contrae o expande el menu
+      var flecha = document.getElementById('alternarMenu');
+      function rotularFlecha() {
+        var texto = document.body.classList.contains('menu-contraido') ? 'Expandir menú' : 'Contraer menú';
+        flecha.setAttribute('aria-label', texto);
+        flecha.setAttribute('aria-expanded', String(!document.body.classList.contains('menu-contraido')));
+      }
+      rotularFlecha();
+      flecha.addEventListener('click', function () {
         var contraido = document.body.classList.toggle('menu-contraido');
+        rotularFlecha();
         // en las paginas anchas el cambio es solo para esta visita; en las demas se recuerda
         if (!paginaAncha) { try { localStorage.setItem('menu-contraido', contraido ? '1' : '0'); } catch (e) { } }
       });
+      // globo con el nombre: en las opciones solo con el menu contraido; en la flecha siempre
+      var globo = document.createElement('div');
+      globo.className = 'etiqueta-menu';
+      globo.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(globo);
+      function mostrarGlobo(e) {
+        var el = e.currentTarget;
+        if (el !== flecha && !document.body.classList.contains('menu-contraido')) return;
+        globo.textContent = el.getAttribute('aria-label');
+        var r = el.getBoundingClientRect();
+        globo.style.left = (r.right + 12) + 'px';
+        globo.style.top = (r.top + r.height / 2 - globo.offsetHeight / 2) + 'px';
+        globo.classList.add('visible');
+      }
+      function ocultarGlobo() { globo.classList.remove('visible'); }
+      document.querySelectorAll('#menuLateral a.enlace').forEach(function (a) { a.addEventListener('mouseenter', mostrarGlobo); a.addEventListener('focus', mostrarGlobo); a.addEventListener('mouseleave', ocultarGlobo); a.addEventListener('blur', ocultarGlobo); });
+      ['mouseenter', 'focus'].forEach(function (ev) { flecha.addEventListener(ev, mostrarGlobo); });
+      ['mouseleave', 'blur', 'click'].forEach(function (ev) { flecha.addEventListener(ev, ocultarGlobo); });
+      document.getElementById('menuLateral').addEventListener('scroll', ocultarGlobo);
+      // celulares: el boton de la barra superior abre el menu como panel lateral
+      document.getElementById('botonMenu').addEventListener('click', function () { document.body.classList.toggle('menu-abierto'); });
       document.getElementById('veloMenu').addEventListener('click', function () { document.body.classList.remove('menu-abierto'); });
       // al cerrar sesion se borra el usuario guardado en el navegador
       document.querySelector('.botonCerrar').addEventListener('click', function () { try { localStorage.removeItem('usuario'); } catch (e) { } });

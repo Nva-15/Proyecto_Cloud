@@ -43,7 +43,30 @@ body:has(> .app-marco) { padding-left: var(--ancho-lateral); padding-top: var(--
 .lateral .grupo { font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; color: var(--cafe-claro); margin: 14px 10px 6px; font-weight: 700; }
 .lateral a.enlace { display: flex; align-items: center; gap: 11px; color: #F3E6D8; text-decoration: none; padding: 8px 10px; border-radius: 10px; font-weight: 600; font-size: .92rem; }
 .lateral a.enlace i { width: 18px; text-align: center; color: var(--cafe-claro); }
-.lateral a.enlace:hover { background: rgba(255,255,255,.07); }
+/* resaltado al pasar el cursor: barra dorada a la izquierda y brillo, en la misma linea visual que Pandito */
+.lateral a.enlace { transition: background .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.lateral a.enlace i { transition: color .15s ease, text-shadow .15s ease; }
+.lateral a.enlace:hover:not(.activo), .lateral a.enlace:focus-visible:not(.activo) {
+    outline: none; color: #fff; background: rgba(217,164,65,.16); transform: translateX(3px);
+    box-shadow: inset 3px 0 0 #F5B942, 0 0 14px rgba(245,185,66,.35);
+}
+.lateral a.enlace:hover i, .lateral a.enlace:focus-visible i { color: #F5B942; text-shadow: 0 0 8px rgba(245,185,66,.85); }
+.lateral a.enlace.activo:hover, .lateral a.enlace.activo:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff6, 0 0 16px rgba(245,185,66,.7); }
+.lateral a.enlace.activo:hover i { text-shadow: none; color: var(--cafe-oscuro); }
+
+/* globo con el nombre de la opcion (menu contraido) y de la flecha */
+.etiqueta-menu {
+    position: fixed; z-index: 1100; pointer-events: none; white-space: nowrap;
+    padding: 6px 13px; border-radius: 999px; background: #fff; color: var(--cafe-oscuro);
+    font-weight: 700; font-size: .85rem; border: 2px solid #F5B942;
+    box-shadow: 0 0 12px rgba(245,185,66,.6), 0 4px 12px rgba(0,0,0,.15);
+    opacity: 0; transform: translateX(-6px); transition: opacity .15s ease, transform .15s ease;
+}
+.etiqueta-menu.visible { opacity: 1; transform: none; }
+.etiqueta-menu::before {
+    content: ""; position: absolute; left: -7px; top: 50%; margin-top: -6px;
+    border: 6px solid transparent; border-left: 0; border-right-color: #F5B942;
+}
 .lateral a.enlace.activo { background: var(--trigo); color: var(--cafe-oscuro); }
 .lateral a.enlace.activo i { color: var(--cafe-oscuro); }
 .lateral a .contador { margin-left: auto; background: var(--peligro); color: #fff; border-radius: 10px; font-size: .7rem; padding: 1px 7px; }
@@ -68,8 +91,25 @@ body:has(> .app-marco) { transition: padding-left .25s ease; }
 .lateral { transition: transform .25s ease, width .25s ease, padding .25s ease; }
 .barra-superior { transition: left .25s ease; }
 .sin-transicion, .sin-transicion .lateral, .sin-transicion .barra-superior { transition: none !important; }
+/* flecha redonda en el borde del menu: contrae / expande */
+.alternar-menu {
+    position: fixed; top: 74px; left: calc(var(--ancho-lateral) - 14px); z-index: 1035;
+    width: 28px; height: 28px; border-radius: 50%; padding: 0;
+    display: grid; place-items: center; font-size: .72rem;
+    background: #fff; color: var(--cafe-oscuro); border: 2px solid var(--trigo);
+    box-shadow: 0 2px 8px rgba(59,37,18,.25); cursor: pointer;
+    transition: left .25s ease, background .15s ease, box-shadow .15s ease;
+}
+.alternar-menu i { transition: transform .25s ease; }
+.alternar-menu:hover, .alternar-menu:focus-visible {
+    outline: none; background: var(--trigo); color: #fff;
+    box-shadow: 0 0 0 3px rgba(217,164,65,.3), 0 2px 10px rgba(59,37,18,.3);
+}
+.menu-contraido .alternar-menu { left: calc(var(--ancho-contraido) - 14px); }
+.menu-contraido .alternar-menu i { transform: rotate(180deg); }
+.sin-transicion .alternar-menu, .sin-transicion .alternar-menu i { transition: none !important; }
+
 @media (min-width: 992px) {
-    .barra-superior .boton-menu { display: inline-grid; }
     body.menu-contraido:has(> .app-marco) { padding-left: var(--ancho-contraido); }
     .menu-contraido .barra-superior { left: var(--ancho-contraido); }
     .menu-contraido .lateral { width: var(--ancho-contraido); padding: 18px 10px; overflow-x: hidden; }
@@ -80,6 +120,9 @@ body:has(> .app-marco) { transition: padding-left .25s ease; }
     .menu-contraido .lateral .marca + .grupo { border-top: 0; margin: 4px 8px; }
     .menu-contraido .lateral a.enlace { font-size: 0; justify-content: center; gap: 0; padding: 11px 0; }
     .menu-contraido .lateral a.enlace i { font-size: 1.05rem; width: auto; }
+    .menu-contraido .lateral a.enlace:hover:not(.activo), .menu-contraido .lateral a.enlace:focus-visible:not(.activo) {
+        transform: none; box-shadow: inset 0 0 0 2px #F5B942, 0 0 14px rgba(245,185,66,.45);
+    }
 }
 
 /* celulares y tablets: el menu lateral se abre con el boton de la barra superior */
@@ -89,6 +132,7 @@ body:has(> .app-marco) { transition: padding-left .25s ease; }
     .menu-abierto .lateral { transform: none; box-shadow: 10px 0 30px rgba(0,0,0,.25); }
     .menu-abierto .velo-menu { display: block; position: fixed; inset: 0; background: rgba(59,37,18,.4); z-index: 1025; }
     .barra-superior { left: 0; padding: 0 16px; }
+    .alternar-menu { display: none; }
     .barra-superior .boton-menu { display: inline-grid; }
     .usuario .datos-usuario { display: none; }
     .contenido { padding: 18px 16px 32px; }
