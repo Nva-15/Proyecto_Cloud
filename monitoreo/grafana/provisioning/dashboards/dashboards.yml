@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: panaderia
+    folder: Panaderia Los Andes
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

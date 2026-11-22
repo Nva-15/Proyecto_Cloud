@@ -1,0 +1,52 @@
+# Prometheus: base de datos de SERIES TEMPORALES que recolecta metricas cada 10 s
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    entorno: docker-compose
+
+rule_files:
+  - /etc/prometheus/alertas.yml
+
+scrape_configs:
+  # Replicas de la aplicacion: se descubren por DNS (todas las IP del servicio "app").
+  # Al escalar a N replicas, Prometheus las encuentra solo (elasticidad observable).
+  - job_name: app
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: [app]
+        type: A
+        port: 8081
+        refresh_interval: 10s
+
+  # Uso de CPU, memoria, red y disco de CADA contenedor
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['cadvisor:8080']
+    metric_relabel_configs:
+      # solo los contenedores del proyecto (menos series = menos almacenamiento)
+      - source_labels: [container_label_com_docker_compose_project]
+        regex: panaderia-cloud
+        action: keep
+
+  # Balanceador de carga (conexiones activas y peticiones)
+  - job_name: nginx
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+
+  # MySQL primaria y replica (conexiones, consultas, retraso de replicacion)
+  - job_name: mysql
+    metrics_path: /probe
+    static_configs:
+      - targets: ['db-primaria:3306', 'db-replica:3306']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: mysqld-exporter:9104
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

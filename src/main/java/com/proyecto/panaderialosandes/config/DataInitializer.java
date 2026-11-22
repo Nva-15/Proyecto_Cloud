@@ -1,6 +1,11 @@
 package com.proyecto.panaderialosandes.config;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.List;
+
+import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +19,9 @@ import com.proyecto.panaderialosandes.repositorios.CategoriaRepository;
 import com.proyecto.panaderialosandes.repositorios.UsuarioRepository;
 import com.proyecto.panaderialosandes.services.UsuarioService;
 
-// carga los datos minimos para que el sistema funcione en una base de datos nueva (por ejemplo en la nube)
+// carga los datos minimos para que el sistema funcione en una base de datos nueva (por ejemplo en la nube).
+// Con varias replicas arrancando a la vez, todas verian la base vacia y crearian el administrador repetido.
+// Para evitarlo se usa un BLOQUEO DISTRIBUIDO en MySQL (GET_LOCK): solo una replica inicializa a la vez.
 @Component
 public class DataInitializer implements CommandLineRunner {
 
@@ -23,6 +30,7 @@ public class DataInitializer implements CommandLineRunner {
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final UsuarioService usuarioService;
+    private final DataSource dataSource;
 
     @Value("${app.admin.username:admin}")
     private String adminUsername;
@@ -31,14 +39,47 @@ public class DataInitializer implements CommandLineRunner {
     private String adminPassword;
 
     public DataInitializer(CategoriaRepository categoriaRepository, UsuarioRepository usuarioRepository,
-            UsuarioService usuarioService) {
+            UsuarioService usuarioService, DataSource dataSource) {
+        this.dataSource = dataSource;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
         this.usuarioService = usuarioService;
     }
 
     @Override
-    public void run(String... args) {
+    public void run(String... args) throws Exception {
+        // el bloqueo pertenece a la conexion: se mantiene abierta hasta terminar la inicializacion
+        try (Connection conexion = dataSource.getConnection()) {
+            boolean bloqueado = bloquear(conexion);
+            try {
+                inicializar();
+            } finally {
+                if (bloqueado) {
+                    ejecutar(conexion, "SELECT RELEASE_LOCK('panaderia_inicializacion')");
+                }
+            }
+        }
+    }
+
+    // GET_LOCK existe en MySQL; en H2 (pruebas) no, y ahi no hace falta porque hay una sola instancia
+    private boolean bloquear(Connection conexion) {
+        try {
+            boolean ok = ejecutar(conexion, "SELECT GET_LOCK('panaderia_inicializacion', 60)");
+            logger.info("Bloqueo de inicializacion {}", ok ? "obtenido" : "no obtenido (tiempo agotado)");
+            return ok;
+        } catch (Exception e) {
+            logger.debug("Base de datos sin GET_LOCK: se inicializa sin bloqueo");
+            return false;
+        }
+    }
+
+    private static boolean ejecutar(Connection conexion, String sql) throws Exception {
+        try (PreparedStatement ps = conexion.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getInt(1) == 1;
+        }
+    }
+
+    private void inicializar() {
         // las categorias se usan con id 1, 2 y 3 en los formularios
         if (categoriaRepository.count() == 0) {
             for (String nombre : List.of("Panes", "Tortas", "Pasteles")) {
