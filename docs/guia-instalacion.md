@@ -35,6 +35,30 @@ cd Proyecto_Cloud
 
 > Si pide usuario/contraseña, el repositorio es privado: pide que te agreguen como colaborador.
 
+## ⚡ Forma rápida: `panaderia.cmd` (un solo clic)
+
+En la carpeta del proyecto, **doble clic en `panaderia.cmd`**. Se abre un menú que hace todo lo de esta guía:
+
+| Opción | Qué hace |
+|---|---|
+| **1** Levantar el sistema | Crea el `.env` si falta, descarga las imágenes, construye la app, levanta todo, **espera a que esté listo**, revisa las bases de datos y muestra las direcciones |
+| **2** Levantar con acceso para Workbench | Lo mismo, y además publica MySQL en `127.0.0.1:3307` (primaria) y `3308` (réplica) |
+| **3** Publicar con Cloudflare | Abre el túnel y muestra la URL `https://….trycloudflare.com` (también la copia al portapapeles) |
+| **4** Estado | Lista los contenedores, revisa la primaria y la réplica y muestra las direcciones |
+| **5** Demo de caída | Abre Grafana y ejecuta la prueba de caída de una réplica (necesita Git Bash) |
+| **6** Reparar base de datos | Quita el modo solo lectura de la primaria y, si la réplica está detenida, la reconstruye (pide confirmación) |
+| **7** Apagar | Detiene todo y conserva los datos |
+
+Cada vez que levanta el sistema, si encuentra la primaria en **solo lectura** (el error 500 de "read-only"),
+lo corrige solo. También se puede usar sin menú desde PowerShell:
+
+```bash
+.\panaderia.cmd levantar
+```
+
+(Acciones: `levantar`, `workbench`, `tunel`, `estado`, `demo`, `reparar`, `apagar`.) Los pasos 2 a 6 de esta
+guía explican lo mismo comando por comando.
+
 ## 2. Configuración
 
 ```bash
@@ -113,6 +137,11 @@ Comprobaciones rápidas:
   Conexión en Workbench: host `127.0.0.1`, puerto **3307** (primaria) o **3308** (réplica), usuario `root`,
   contraseña = `MYSQL_ROOT_PASSWORD` del `.env` (`root_cambiar`). Para cerrar ese acceso: `docker compose up -d`.
 
+  > Ojo: cada vez que se levanta con `docker compose up -d` **a secas**, el acceso de Workbench se cierra.
+  > Para dejarlo siempre abierto en tu PC agrega al `.env` la línea
+  > `COMPOSE_FILE=docker-compose.yml;docker-compose.admin.yml` (en Windows el separador es `;`).
+  > Solo escucha en `127.0.0.1`: nadie de fuera de tu PC puede conectarse.
+
 ## 4. Prueba de caída de una réplica (se ve en Grafana)
 
 1. Abrir Grafana → **Dashboards → Panadería Los Andes · Infraestructura Cloud**.
@@ -184,6 +213,9 @@ Para bajar cambios nuevos del repo: `git pull` y `docker compose up -d --build`.
 | `port is already allocated` (puerto 80) | Cerrar XAMPP/IIS o usar `PUERTO_PUBLICO=8080` en `.env` |
 | `docker compose pull` corta con `EOF` / `TLS handshake timeout` | Problema de red: volver a ejecutar el mismo comando (continúa donde quedó) |
 | `WSL 2 installation is incomplete` | Ejecutar `wsl --update` en PowerShell como administrador y reiniciar |
+| Error 500 en todas las páginas y en los logs `The MySQL server is running with the --read-only option` | La primaria quedó en solo lectura (suele pasar después de probar el failover de la base de datos). `panaderia.cmd` → opción **6**, o: `docker compose exec db-primaria mysql -uroot -proot_cambiar -e "SET PERSIST super_read_only = OFF; SET PERSIST read_only = OFF;"` |
+| Réplica detenida (`Replica_IO_Running: No`) o "Retraso de réplica" sin datos en Grafana | `panaderia.cmd` → opción **6** (reconstruye la réplica copiando desde la primaria) |
+| MySQL Workbench no conecta a `127.0.0.1:3307` | Se levantó sin el acceso de administración: `panaderia.cmd` → opción **2** |
 | `bad interpreter` o `\r` al ejecutar un `.sh` | `git config --global core.autocrlf false`, borrar la carpeta y clonar de nuevo |
 | Un contenedor queda `unhealthy` | `docker compose logs app --tail 50` y `docker compose restart app` |
 | La PC se pone lenta | Docker Desktop → Settings → Resources: asignar al menos 6 GB de RAM |

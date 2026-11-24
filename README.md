@@ -45,6 +45,11 @@ equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resi
 
 Requisitos: Docker Desktop (o Docker Engine) con ~4 GB de RAM libres.
 
+**En Windows, lo más fácil:** doble clic en **`panaderia.cmd`** (menú para levantar, acceso de Workbench,
+Cloudflare, estado, demo de caída, reparar y apagar). Guía completa: [docs/guia-instalacion.md](docs/guia-instalacion.md).
+
+Manualmente:
+
 ```bash
 cp .env.example .env
 docker compose up -d --build
