@@ -38,10 +38,16 @@ gcloud config set project panaderia-cloud
 gcloud services enable compute.googleapis.com
 ```
 
-**Crear la VM** (4 vCPU, 16 GB de RAM, Ubuntu 24.04, disco de 30 GB, región Santiago de Chile):
+**Reservar una IP externa estática** (así la VM conserva la misma IP aunque la detengas y la vuelvas a encender):
 
 ```bash
-gcloud compute instances create panaderia --zone=southamerica-west1-a --machine-type=e2-standard-4 --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced --tags=panaderia-web
+gcloud compute addresses create panaderia-ip --region=southamerica-west1
+```
+
+**Crear la VM** usando esa IP (4 vCPU, 16 GB de RAM, Ubuntu 24.04, disco de 30 GB, región Santiago de Chile):
+
+```bash
+gcloud compute instances create panaderia --zone=southamerica-west1-a --machine-type=e2-standard-4 --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced --tags=panaderia-web --address=panaderia-ip
 ```
 
 **Regla de firewall:** solo el puerto **80** (aplicación) y **3000** (Grafana), y solo para la VM con la etiqueta `panaderia-web`:
@@ -50,19 +56,34 @@ gcloud compute instances create panaderia --zone=southamerica-west1-a --machine-
 gcloud compute firewall-rules create panaderia-permitir-web --network=default --direction=INGRESS --action=ALLOW --rules=tcp:80,tcp:3000 --source-ranges=0.0.0.0/0 --target-tags=panaderia-web
 ```
 
-Ver la **IP externa** de la VM (anótala):
+Ver la **IP externa** (anótala: es la dirección fija del sistema, para el docente, el informe y Brevo):
 
 ```bash
-gcloud compute instances list
+gcloud compute addresses describe panaderia-ip --region=southamerica-west1 --format="value(address)"
 ```
+
+> **¿Por qué IP estática?** Por defecto Google da una IP *efímera*: no cambia al reiniciar la VM ni al reiniciar
+> los contenedores, pero **sí cambia al detener y volver a encender la VM**. La IP estática queda reservada a tu
+> proyecto. Costo aproximado (se descuenta del crédito; confírmalo en la página de precios de Google): ~US$ 0,005
+> por hora con la VM encendida (igual que la efímera) y ~US$ 0,01 por hora con la VM detenida.
+>
+> **Si ya creaste la VM sin IP estática**, convierte su IP actual en estática (con la VM encendida):
+>
+> ```bash
+> gcloud compute addresses create panaderia-ip --region=southamerica-west1 --addresses=IP-ACTUAL-DE-LA-VM
+> ```
+>
+> Con clics: **Red de VPC → Direcciones IP** → la IP de `panaderia` (tipo *Efímera*) → **⋮ → Promover a dirección IP estática**.
 
 > **Tamaño:** `e2-standard-4` (~US$ 0,15–0,20 por hora encendida; confírmalo en la calculadora de precios) para que
 > se vea bien la elasticidad. Para gastar menos usa `--machine-type=e2-standard-2` (8 GB): todo funciona, pero la
 > prueba de carga satura antes. Se puede cambiar después (sección 10).
 >
-> **Con clics en la consola:** Compute Engine → Instancias de VM → **Crear instancia** → nombre `panaderia`,
-> región `southamerica-west1`, tipo `e2-standard-4`, disco de arranque **Ubuntu 24.04 LTS (x86/64)** de 30 GB,
-> en *Redes → Etiquetas de red* escribe `panaderia-web` → Crear. Luego **Red de VPC → Firewall → Crear regla**:
+> **Con clics en la consola:** primero **Red de VPC → Direcciones IP → Reservar dirección IP estática externa**
+> (nombre `panaderia-ip`, región `southamerica-west1`). Luego Compute Engine → Instancias de VM → **Crear instancia**
+> → nombre `panaderia`, región `southamerica-west1`, tipo `e2-standard-4`, disco de arranque **Ubuntu 24.04 LTS (x86/64)**
+> de 30 GB; en *Redes → Etiquetas de red* escribe `panaderia-web` y en *Interfaz de red → Dirección IPv4 externa*
+> elige `panaderia-ip` → Crear. Luego **Red de VPC → Firewall → Crear regla**:
 > destinos = etiqueta `panaderia-web`, rango de origen `0.0.0.0/0`, TCP `80,3000`.
 
 ## 3. Instalar Docker en la VM
@@ -317,7 +338,7 @@ docker compose down -v && docker compose up -d
 ## 9. Guion rápido de la sustentación (~10 min)
 
 **15 minutos antes:** iniciar la VM si estaba detenida (sección 10) → esperar 3 min → `docker compose ps` → abrir la
-app y Grafana. **Revisa la IP**: puede cambiar después de detener y encender la VM.
+app y Grafana en la IP estática de siempre.
 
 | # | Qué hacer | Qué decir |
 |---|---|---|
@@ -344,9 +365,8 @@ app y Grafana. **Revisa la IP**: puede cambiar después de detener y encender la
   gcloud compute instances start panaderia --zone=southamerica-west1-a
   ```
 
-* **IP fija (opcional):** Red de VPC → **Direcciones IP** → en la IP de `panaderia`, **Reservar** (no cambia al
-  detener/encender; tiene un costo pequeño por hora). Si cambia la IP, actualízala también en **Brevo → IP autorizadas**.
-* **Al terminar el curso:** borrar la VM y la regla de firewall:
+* La **IP estática** se mantiene al detener y encender: no hay que cambiar nada en Brevo ni en el informe.
+* **Al terminar el curso:** borrar la VM, la regla de firewall y **liberar la IP** (si no, se sigue cobrando):
 
   ```bash
   gcloud compute instances delete panaderia --zone=southamerica-west1-a
@@ -354,6 +374,10 @@ app y Grafana. **Revisa la IP**: puede cambiar después de detener y encender la
 
   ```bash
   gcloud compute firewall-rules delete panaderia-permitir-web
+  ```
+
+  ```bash
+  gcloud compute addresses delete panaderia-ip --region=southamerica-west1
   ```
 
 ## 11. Alternativa: HTTPS con Cloudflare
@@ -379,4 +403,5 @@ Muestra `https://….trycloudflare.com`. Para cerrarlo: `./scripts/publicar-tune
 | La demo de caída muestra `302` en vez de `200` | Las credenciales no coinciden: revisa `ADMIN_USERNAME` y `ADMIN_PASSWORD` en el `.env` |
 | Correos en **ERROR 401** (Notificaciones) | Autoriza la IP externa de la VM en Brevo → Seguridad → IP autorizadas |
 | La VM va lenta durante la carga | Usa `e2-standard-4` o baja la carga: `USUARIOS=40 ./scripts/prueba-carga.sh` |
-| Cambió la IP | Pasa al detener y encender la VM; revísala en `gcloud compute instances list` o reserva una IP fija |
+| Cambió la IP después de detener la VM | La VM se creó sin IP estática: conviértela con el comando de la sección 2 (*Si ya creaste la VM sin IP estática*) |
+| `The resource 'panaderia-ip' already exists` | La IP ya está reservada: sigue con el comando de crear la VM |
