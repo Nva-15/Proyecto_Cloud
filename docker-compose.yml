@@ -241,7 +241,7 @@ services:
       - ./monitoreo/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - datos-grafana:/var/lib/grafana
     ports:
-      - "${BIND_GESTION:-127.0.0.1}:3000:3000"
+      - "${BIND_GRAFANA:-127.0.0.1}:3000:3000"    # en la VM de la nube: 0.0.0.0 (el firewall de GCP decide quien entra)
     networks: [red-monitoreo, red-gestion]
     depends_on: [prometheus, loki]
     logging: *logging

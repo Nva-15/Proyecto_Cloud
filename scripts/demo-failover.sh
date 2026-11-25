@@ -8,11 +8,14 @@
 # =====================================================================
 set -uo pipefail
 cd "$(dirname "$0")/.."
-URL="${URL:-http://localhost}"
+leer_env() { [ -f .env ] && grep -m1 "^$1=" .env | cut -d= -f2- | tr -d '\r'; }
+URL="${URL:-http://localhost:$(leer_env PUERTO_PUBLICO || true)}"; URL="${URL%:}"; URL="${URL%:80}"
+USUARIO="${USUARIO:-$(leer_env ADMIN_USERNAME || true)}"; USUARIO="${USUARIO:-admin}"
+CLAVE="${CLAVE:-$(leer_env ADMIN_PASSWORD || true)}"; CLAVE="${CLAVE:-Admin123!}"
 TOTAL="${TOTAL:-300}"
 COOKIES=$(mktemp); RESULTADOS=$(mktemp)
 
-curl -s -c "$COOKIES" -o /dev/null -d "username=${USUARIO:-admin}&password=${CLAVE:-Admin123!}" "$URL/login"
+curl -s -c "$COOKIES" -o /dev/null --data-urlencode "username=$USUARIO" --data-urlencode "password=$CLAVE" "$URL/login"
 VICTIMA=$(docker compose ps app -q | head -1)
 echo "Replicas activas:"; docker compose ps app --format '  {{.Name}}  {{.Status}}'
 echo; echo "Enviando $TOTAL peticiones con sesion iniciada; en 2 s se apaga $(docker inspect -f '{{.Name}}' "$VICTIMA")..."

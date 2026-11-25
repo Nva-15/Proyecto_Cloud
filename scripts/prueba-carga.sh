@@ -7,6 +7,9 @@
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash / MSYS2 en Windows: no convertir las rutas del -v de docker
 cd "$(dirname "$0")/.."
+leer_env() { [ -f .env ] && grep -m1 "^$1=" .env | cut -d= -f2- | tr -d '\r'; }
+USUARIO="${USUARIO:-$(leer_env ADMIN_USERNAME || true)}"
+CLAVE="${CLAVE:-$(leer_env ADMIN_PASSWORD || true)}"
 docker run --rm -i --name k6-carga \
   --network panaderia-cloud_red-publica --ip 10.10.1.200 \
   -e BASE_URL=http://balanceador -e USUARIOS="${USUARIOS:-50}" \

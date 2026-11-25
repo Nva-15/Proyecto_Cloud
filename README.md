@@ -8,6 +8,7 @@ equipo, migrado a una arquitectura **contenedorizada, altamente disponible, resi
 
 * 📄 **Informe técnico:** [Word](docs/informe-tecnico.docx) · [PDF](docs/informe-tecnico.pdf) · [Markdown](docs/informe-tecnico.md) (Fases 1, 2 y 3, diagramas y DRP)
 * 🧪 **Guía para probarlo (clonar, Docker, failover, Cloudflare):** [docs/guia-instalacion.md](docs/guia-instalacion.md)
+* ☁️ **Desplegar en Google Cloud (VM) y pruebas para el docente:** [docs/guia-gcp.md](docs/guia-gcp.md)
 * 🎤 **Guía de la demostración:** [docs/guia-sustentacion.md](docs/guia-sustentacion.md)
 
 ## Arquitectura
